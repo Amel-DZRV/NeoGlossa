@@ -126,7 +126,7 @@ final class StudyStore {
         )
     }
 
-    /// The widget's figures. Handing them to the widget is not done here.
+    /// The widget's figures. `commit` hands them to the widget.
     func widgetSnapshot(now: Date = Date()) -> WidgetSnapshot {
         let days = meta().studiedDays
         let counts = dayPlan(mode: .mixed, records: allRecords(), now: now).counts
@@ -344,6 +344,8 @@ final class StudyStore {
         // was tapped, so it is marked on the first answered card.
         meta().markStudied(now, calendar: calendar)
         try? context.save()
+        // Every answer changes the figures; the last one is the session end.
+        WidgetSnapshotStore.write(widgetSnapshot(now: now))
         return position >= queue.count
     }
 
