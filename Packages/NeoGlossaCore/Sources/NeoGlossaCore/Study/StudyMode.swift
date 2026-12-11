@@ -20,7 +20,7 @@ extension CardType {
 public enum StudyMode: String, Sendable, CaseIterable, Codable {
     case mixed, nouns, verbs, preps
 
-    /// The concrete modes whose counts add up to `mixed`.
+    /// The concrete modes; their due counts add up to `mixed`.
     public static let single: [StudyMode] = [.nouns, .verbs, .preps]
 
     public func includes(_ type: CardType) -> Bool {

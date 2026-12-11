@@ -53,27 +53,64 @@ struct DayPlannerTests {
         #expect(plan(.mixed, cards: cards).counts.due == 4)
     }
 
-    @Test("Mixed due and new counts are the sum of the three modes")
-    func mixedIsSum() {
+    @Test("Mixed due is the sum of the modes; each mode's new is capped by the shared budget")
+    func mixedDueIsSum() {
         let cards = [reviewed(1, .nounProduction), reviewed(11, .verbPartizip)]
-        // 2 reviews leave room for new words; pick a cap that spans all kinds.
         let counts = Dictionary(uniqueKeysWithValues: StudyMode.allCases.map { mode in
             (mode, plan(mode, cards: cards, introducedToday: 0).counts)
         })
         let single = StudyMode.single.compactMap { counts[$0] }
         #expect(counts[.mixed]!.due == single.map(\.due).reduce(0, +))
-        #expect(counts[.mixed]!.new == single.map(\.new).reduce(0, +))
+        // Each mode shows what it would introduce now; the modes overlap in
+        // the budget, so they need not add up to mixed.
+        for mode in StudyMode.allCases {
+            #expect(counts[mode]!.new <= 8)
+        }
     }
 
-    @Test("The daily cap is shared by the modes, not given to each")
-    func capIsShared() {
+    @Test("The daily cap bounds every mode's new words")
+    func capBoundsEachMode() {
         let mixed = plan(.mixed)
         // 10 words in the catalogue, cap 8: eight words, one card each that
         // is due today (nouns bring a sibling and a plural for later).
         #expect(mixed.introducedWordCount == 8)
         #expect(mixed.counts.new == 8)
-        let sum = StudyMode.single.map { plan($0).counts.new }.reduce(0, +)
-        #expect(sum == 8)
+        // A single mode skips the other modes' words without spending budget.
+        #expect(plan(.nouns).counts.new == 4)
+        #expect(plan(.verbs).counts.new == 3)
+        #expect(plan(.preps).counts.new == 3)
+        let used = plan(.nouns, introducedToday: 6)
+        #expect(used.counts.new == 2)
+        #expect(used.introducedWordCount == 2)
+    }
+
+    @Test("A single-mode user keeps getting new words even when other modes sit first in the catalogue")
+    func singleModeDoesNotStarve() {
+        // Three verbs for every noun, verbs first: the old budget was spent
+        // on the verbs and the nouns never came.
+        var list = (1...40).map { makeLexeme($0, pos: "verb", isIrregular: true) }
+        list += (101...124).map { makeLexeme($0, pos: "noun", gender: "die") }
+        var cards: [Card] = []
+        var nounsLeft = 24
+        for offset in 0..<5 {
+            let now = calendar.date(byAdding: .day, value: offset, to: monday)!
+            let result = planner.plan(
+                mode: .nouns, catalogue: list, cards: cards, introducedToday: 0,
+                throttle: throttle, averageSecondsPerCard: nil, now: now, calendar: calendar
+            )
+            let expected = min(8, nounsLeft)
+            #expect(result.introducedWordCount == expected, "day \(offset)")
+            #expect(result.counts.new >= expected, "day \(offset)")
+            nounsLeft -= expected
+            // Answer everything new and push it out of the way.
+            cards += result.created.map { card in
+                var done = card
+                done.scheduler.state = .review
+                done.scheduler.due = calendar.date(byAdding: .day, value: 60, to: now)!
+                return done
+            }
+        }
+        #expect(nounsLeft == 0)
     }
 
     @Test("Words already introduced today use the cap up")

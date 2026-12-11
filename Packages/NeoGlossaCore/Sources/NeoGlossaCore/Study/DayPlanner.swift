@@ -103,8 +103,10 @@ public struct DayPlanner: Sendable {
 
         let dueNow = cards.filter { $0.availability == .active && $0.scheduler.due < endOfDay }
 
-        // The budget is spent on every mode's reviews, so the three modes'
-        // new counts always add up to the mixed one.
+        // One budget for the day: every mode's reviews eat into it, and each
+        // mode then introduces up to that many of its own words. A mode's
+        // figure is "what this mode would introduce now", so the three need
+        // not add up to mixed.
         let budget = throttle.newCardCount(
             dueReviewCount: dueNow.count,
             averageSecondsPerCard: averageSecondsPerCard ?? NewCardThrottle.assumedReviewSeconds,
