@@ -40,6 +40,9 @@ public struct Introducer: Sendable {
                 guard lexeme.isIrregular else { continue }
                 cards.append(CardFactory.card(forIrregularVerb: lexeme.id, introducedOn: day))
             case "preposition":
+                // Genitiv prepositions have no answer button, so they are
+                // never introduced.
+                guard PrepCase(governedCase: lexeme.governedCase) != nil else { continue }
                 cards.append(CardFactory.card(forPreposition: lexeme.id, introducedOn: day))
             default:
                 continue

@@ -28,3 +28,15 @@ func makeCard(_ lexemeId: Int, _ type: CardType, due: Date = monday) -> Card {
     card.scheduler.due = due
     return card
 }
+
+func makeLexeme(
+    _ id: Int, pos: String, cefr: String = "A1", lemma: String? = nil,
+    gender: String? = nil, governedCase: String? = nil, isIrregular: Bool = false
+) -> Lexeme {
+    Lexeme(
+        id: id, lemma: lemma ?? "word\(id)", word: lemma ?? "word\(id)", pos: pos, cefr: cefr,
+        glosses: ["gloss"], exampleDE: "", exampleEN: "",
+        gender: gender, plural: pos == "noun" ? "Words" : nil, pluralOnly: false,
+        partizipII: nil, auxiliary: nil, isIrregular: isIrregular, governedCase: governedCase
+    )
+}

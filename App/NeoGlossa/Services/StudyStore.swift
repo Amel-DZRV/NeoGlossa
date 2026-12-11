@@ -108,7 +108,11 @@ final class StudyStore {
 
         let introduced = Set(all.map(\.lexemeId))
         let endOfDay = calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: now)!)
-        let dueRecords = all.filter { $0.availability == .active && $0.due < endOfDay }
+        // Records whose lexeme left the deck (the genitiv prepositions) are
+        // ignored rather than shown without a prompt.
+        let dueRecords = all.filter {
+            $0.availability == .active && $0.due < endOfDay && lexemesById[$0.lexemeId] != nil
+        }
 
         let newRecords = makeNewCards(
             dueReviewCount: dueRecords.count, alreadyIntroduced: introduced, now: now
@@ -197,10 +201,27 @@ final class StudyStore {
 
     func grade(_ given: String) -> GradeResult? {
         guard let record = currentRecord, let lexeme = currentLexeme else { return nil }
+        if record.type == .prepCase {
+            // The cards are answered by tapping; this path only keeps a typed
+            // answer working by matching it against the case labels. Text
+            // that names no case falls through and is graded wrong.
+            let tapped = PrepCase.allCases.first {
+                $0.label.lowercased() == given.lowercased() || $0.governedCase == given.lowercased()
+            }
+            if let tapped { return gradePrepCase(tapped) }
+        }
         let expected = lexeme.expectedAnswers(for: record.type)
         return record.type == .nounRecognition
             ? grader.gradeEnglish(given: given, expected: expected)
             : grader.gradeGerman(given: given, expected: expected)
+    }
+
+    /// Grade a preposition card by the case the user tapped. Nil when the
+    /// current card is not a preposition card.
+    func gradePrepCase(_ tapped: PrepCase) -> GradeResult? {
+        guard let record = currentRecord, record.type == .prepCase,
+              let lexeme = currentLexeme else { return nil }
+        return grader.gradePrepCase(tapped: tapped, governedCase: lexeme.governedCase)
     }
 
     func intervalPreviews() -> [Rating: Double] {
