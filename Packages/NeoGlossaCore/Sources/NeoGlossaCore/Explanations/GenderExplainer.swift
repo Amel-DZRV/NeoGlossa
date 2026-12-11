@@ -31,7 +31,7 @@ public struct GenderExplanation: Sendable, Equatable {
 /// and one with a different gender there appears as an exception.
 public struct GenderExplainer: Sendable {
 
-    public static let maxOtherExamples = 4
+    public static let maxOtherExamples = 3
     public static let maxExceptions = 3
 
     public let nouns: [(word: String, gender: String)]

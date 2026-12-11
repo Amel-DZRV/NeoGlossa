@@ -47,7 +47,7 @@ struct GenderExplainerTests {
         #expect(result.ruleId == "die-ung")
         #expect(result.gender == "die")
         #expect(result.examples.last == ArticleChip(article: "die", word: "Zeitung"))
-        #expect(result.examples.count == 5)  // four others, then the word
+        #expect(result.examples.count == 4)  // three others, then the word, as the design draws it
         #expect(result.examples.allSatisfy { $0.article == "die" && $0.word.hasSuffix("ung") })
         #expect(result.exceptions.isEmpty)
     }
@@ -56,7 +56,7 @@ struct GenderExplainerTests {
     func exampleSelection() throws {
         let result = try #require(explainer.explanation(word: "Zeitung", gender: "die"))
         #expect(result.examples.map(\.word) == [
-            "Übung", "Wohnung", "Rechnung", "Einladung", "Zeitung",
+            "Übung", "Wohnung", "Rechnung", "Zeitung",
         ])
     }
 
