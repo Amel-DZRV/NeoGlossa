@@ -28,14 +28,13 @@ struct NeoGlossaApp: App {
         WindowGroup {
             RootView(lexicon: lexicon)
                 .modelContainer(container)
-                .preferredColorScheme(nil)  // follow the system
+                .preferredColorScheme(.light)  // Forest & Cream is light only
         }
     }
 }
 
 struct RootView: View {
     @Environment(\.modelContext) private var context
-    @Environment(\.colorScheme) private var scheme
     let lexicon: Lexicon
 
     @State private var store: StudyStore?
@@ -45,7 +44,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            Theme.bg(scheme).ignoresSafeArea()
+            Theme.bg.ignoresSafeArea()
 
             if let store {
                 switch screen {

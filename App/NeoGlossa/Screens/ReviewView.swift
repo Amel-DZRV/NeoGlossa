@@ -2,7 +2,6 @@ import SwiftUI
 import NeoGlossaCore
 
 struct ReviewView: View {
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let store: StudyStore
     let onFinished: () -> Void
@@ -53,7 +52,7 @@ struct ReviewView: View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             ProgressRail(total: store.queue.count, current: store.position)
             Text("\(min(store.position + 1, store.queue.count)) / \(store.queue.count)")
-                .labelStyle(Theme.ink3(scheme))
+                .labelStyle(Theme.placeholder)
         }
     }
 
@@ -84,7 +83,7 @@ struct ReviewView: View {
 
     private func front(_ lexeme: Lexeme, _ record: CardRecord) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text(kindLabel(record.type)).labelStyle(Theme.ink3(scheme))
+            Text(kindLabel(record.type)).labelStyle(Theme.placeholder)
 
             // The prompt is centred, deliberately against the system's rule:
             // a flashcard is read at arm's length and the eye should land in
@@ -93,10 +92,10 @@ struct ReviewView: View {
                 Text(lexeme.prompt(for: record.type))
                     .font(TypeScale.prompt)
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(Theme.ink(scheme))
+                    .foregroundStyle(Theme.ink)
                 Text(hint(record.type))
                     .font(TypeScale.secondary)
-                    .foregroundStyle(Theme.ink3(scheme))
+                    .foregroundStyle(Theme.placeholder)
             }
             .frame(maxWidth: .infinity)
         }
@@ -107,18 +106,18 @@ struct ReviewView: View {
             if let result {
                 HStack(spacing: Theme.Space.xs) {
                     Text(result.isCorrect ? "✓" : "✕")
-                        .foregroundStyle(result.isCorrect ? Theme.ink(scheme) : Theme.wrong(scheme))
+                        .foregroundStyle(result.isCorrect ? Theme.ink : Theme.wrong)
                     Text(result.isCorrect ? "Correct" : "Incorrect")
-                        .labelStyle(result.isCorrect ? Theme.ink(scheme) : Theme.wrong(scheme))
+                        .labelStyle(result.isCorrect ? Theme.ink : Theme.wrong)
                     if !result.given.isEmpty {
-                        Text("“\(result.given)”").labelStyle(Theme.ink3(scheme))
+                        Text("“\(result.given)”").labelStyle(Theme.placeholder)
                     }
                 }
             }
 
             VStack(spacing: 4) {
                 answerLine(lexeme)
-                Text(genderLabel(lexeme)).labelStyle(Theme.ink3(scheme))
+                Text(genderLabel(lexeme)).labelStyle(Theme.placeholder)
             }
             .frame(maxWidth: .infinity)
 
@@ -130,10 +129,10 @@ struct ReviewView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(lexeme.exampleDE)
                         .font(TypeScale.exampleDE)
-                        .foregroundStyle(Theme.ink(scheme))
+                        .foregroundStyle(Theme.ink)
                     Text(lexeme.exampleEN)
                         .font(TypeScale.secondary)
-                        .foregroundStyle(Theme.ink2(scheme))
+                        .foregroundStyle(Theme.secondary)
                 }
             }
         }
@@ -156,7 +155,7 @@ struct ReviewView: View {
                 Text(answer).font(TypeScale.answer).answerTracking()
             }
         }
-        .foregroundStyle(Theme.ink(scheme))
+        .foregroundStyle(Theme.ink)
         .minimumScaleFactor(0.5)
         .lineLimit(1)
     }
@@ -178,7 +177,7 @@ struct ReviewView: View {
                 PrimaryButton(
                     title: "Again",
                     trailing: "\(QueueBuilder.reinsertionOffset) cards from now",
-                    tint: Theme.accent(scheme)
+                    tint: Theme.primary
                 ) {
                     commit(.again)
                 }
@@ -206,20 +205,20 @@ struct ReviewView: View {
                     Image(systemName: "mic")
                         .font(.system(size: 20, weight: .medium))
                         .frame(width: 52, height: Theme.Space.primaryActionHeight)
-                        .background(speech.state == .listening ? Theme.ink(scheme) : .clear)
+                        .background(speech.state == .listening ? Theme.ink : .clear)
                         .foregroundStyle(
-                            speech.state == .listening ? Theme.bg(scheme) : Theme.ink2(scheme)
+                            speech.state == .listening ? Theme.bg : Theme.secondary
                         )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Speak the answer")
             }
             .frame(height: Theme.Space.primaryActionHeight)
-            .overlay(Rectangle().stroke(Theme.rule(scheme), lineWidth: 1))
+            .overlay(Rectangle().stroke(Theme.border, lineWidth: 1))
 
             Text(micHint)
                 .font(TypeScale.secondary)
-                .foregroundStyle(Theme.ink3(scheme))
+                .foregroundStyle(Theme.placeholder)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             PrimaryButton(
@@ -244,9 +243,9 @@ struct ReviewView: View {
     private func articleFallback(heard: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: 6) {
-                Text("heard").labelStyle(Theme.ink3(scheme))
-                Text(heard).font(TypeScale.secondary).foregroundStyle(Theme.ink(scheme))
-                Text("article missing").labelStyle(Theme.ink3(scheme))
+                Text("heard").labelStyle(Theme.placeholder)
+                Text(heard).font(TypeScale.secondary).foregroundStyle(Theme.ink)
+                Text("article missing").labelStyle(Theme.placeholder)
             }
 
             HStack(spacing: Theme.Space.xs) {
@@ -259,14 +258,14 @@ struct ReviewView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(gender.rawValue)
                                 .font(TypeScale.action)
-                                .foregroundStyle(gender.color(scheme))
+                                .foregroundStyle(gender.text)
                             Text(String(gender.label.prefix(4)))
-                                .labelStyle(Theme.ink3(scheme))
+                                .labelStyle(Theme.placeholder)
                         }
                         .padding(.horizontal, 12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(height: Theme.Space.articleTargetHeight)
-                        .overlay(Rectangle().stroke(gender.color(scheme), lineWidth: 2))
+                        .frame(height: 96)
+                        .overlay(Rectangle().stroke(gender.text, lineWidth: 2))
                     }
                     .buttonStyle(.plain)
                 }
@@ -281,7 +280,7 @@ struct ReviewView: View {
         case .prepCase: "akkusativ / dativ / wechsel / genitiv"
         default: "answer"
         }
-        return Text(text).foregroundStyle(Theme.ink3(scheme))
+        return Text(text).foregroundStyle(Theme.placeholder)
     }
 
     /// Post-reveal explanation only. The model is never asked for a gender,
@@ -290,17 +289,17 @@ struct ReviewView: View {
     @ViewBuilder private func explanationSection(_ lexeme: Lexeme) -> some View {
         if let text = explainer.text {
             VStack(alignment: .leading, spacing: 4) {
-                Text("generated · may be wrong").labelStyle(Theme.ink3(scheme))
-                Text(text).font(TypeScale.secondary).foregroundStyle(Theme.ink2(scheme))
+                Text("generated · may be wrong").labelStyle(Theme.placeholder)
+                Text(text).font(TypeScale.secondary).foregroundStyle(Theme.secondary)
             }
         } else if explainer.isWorking {
-            Text("Thinking…").labelStyle(Theme.ink3(scheme))
+            Text("Thinking…").labelStyle(Theme.placeholder)
         } else {
             Button("Why?") {
                 Task { await explainer.explain(lexeme: lexeme, question: "Why is it this form?") }
             }
             .font(TypeScale.secondary)
-            .foregroundStyle(Theme.ink3(scheme))
+            .foregroundStyle(Theme.placeholder)
         }
     }
 

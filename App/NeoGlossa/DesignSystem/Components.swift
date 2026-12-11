@@ -1,20 +1,8 @@
 import SwiftUI
 
-/// A 2px rule. The system organises by alignment and the strength of its
-/// dividers, so these are never softened into hairlines.
-struct Rule: View {
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        Rectangle()
-            .fill(Theme.rule(scheme))
-            .frame(height: Theme.Space.ruleWidth)
-    }
-}
-
 /// The full-width primary action. Its label is flush left, per the system —
 /// a button wider than its label starts the text at the left padding edge.
 struct PrimaryButton: View {
-    @Environment(\.colorScheme) private var scheme
     let title: String
     var trailing: String?
     var tint: Color?
@@ -41,17 +29,16 @@ struct PrimaryButton: View {
     }
 
     private var background: Color {
-        guard isEnabled else { return Theme.surface(scheme) }
-        return tint ?? Theme.ink(scheme)
+        guard isEnabled else { return Theme.surface }
+        return tint ?? Theme.ink
     }
     private var foreground: Color {
-        isEnabled ? Theme.bg(scheme) : Theme.ink3(scheme)
+        isEnabled ? Theme.bg : Theme.placeholder
     }
 }
 
 /// One of Hard / Good / Easy, with the interval it would schedule.
 struct RatingButton: View {
-    @Environment(\.colorScheme) private var scheme
     let title: String
     let interval: String
     let action: () -> Void
@@ -60,13 +47,13 @@ struct RatingButton: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(TypeScale.action)
-                Text(interval).font(TypeScale.secondary).foregroundStyle(Theme.ink3(scheme))
+                Text(interval).font(TypeScale.secondary).foregroundStyle(Theme.placeholder)
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: Theme.Space.ratingHeight)
-            .overlay(Rectangle().stroke(Theme.rule(scheme), lineWidth: Theme.Space.hairline))
-            .foregroundStyle(Theme.ink(scheme))
+            .frame(height: Theme.Space.gradeHeight)
+            .overlay(Rectangle().stroke(Theme.border, lineWidth: 1))
+            .foregroundStyle(Theme.ink)
         }
         .buttonStyle(.plain)
     }
@@ -78,19 +65,18 @@ struct RatingButton: View {
 /// neutral underline, which is what makes the coloured nouns read as a
 /// category rather than decoration.
 struct GenderArticle: View {
-    @Environment(\.colorScheme) private var scheme
     let article: String
     let gender: Gender?
 
     var body: some View {
         Text(article)
-            .foregroundStyle(gender?.color(scheme) ?? Theme.ink(scheme))
+            .foregroundStyle(gender?.text ?? Theme.ink)
             .overlay(alignment: .bottom) { cue.offset(y: 6) }
             .padding(.bottom, 6)
     }
 
     @ViewBuilder private var cue: some View {
-        let color = gender?.color(scheme) ?? Theme.ink3(scheme)
+        let color = gender?.text ?? Theme.placeholder
         switch gender?.cue {
         case .double:
             VStack(spacing: 2) {
@@ -116,7 +102,6 @@ struct GenderArticle: View {
 /// The session progress rail: one bar per queued card. It grows as misses
 /// are reinserted, so failing visibly lengthens the session.
 struct ProgressRail: View {
-    @Environment(\.colorScheme) private var scheme
     let total: Int
     let current: Int
 
@@ -132,15 +117,14 @@ struct ProgressRail: View {
     }
 
     private func color(for index: Int) -> Color {
-        if index < current { Theme.ink(scheme) }
-        else if index == current { Theme.ink2(scheme) }
-        else { Theme.hair(scheme) }
+        if index < current { Theme.ink }
+        else if index == current { Theme.secondary }
+        else { Theme.border }
     }
 }
 
 /// A home-screen figure with its caption.
 struct StatBlock: View {
-    @Environment(\.colorScheme) private var scheme
     let value: String
     var suffix: String?
     let caption: String
@@ -148,12 +132,12 @@ struct StatBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(value).font(TypeScale.stat).foregroundStyle(Theme.ink(scheme))
+                Text(value).font(TypeScale.stat).foregroundStyle(Theme.ink)
                 if let suffix {
-                    Text(suffix).font(TypeScale.secondary).foregroundStyle(Theme.ink3(scheme))
+                    Text(suffix).font(TypeScale.secondary).foregroundStyle(Theme.placeholder)
                 }
             }
-            Text(caption).labelStyle(Theme.ink3(scheme))
+            Text(caption).labelStyle(Theme.placeholder)
         }
     }
 }

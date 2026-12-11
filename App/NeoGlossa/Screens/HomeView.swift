@@ -3,13 +3,12 @@ import NeoGlossaCore
 
 /// Four elements, one action. Deliberately sparse.
 struct HomeView: View {
-    @Environment(\.colorScheme) private var scheme
     let store: StudyStore
     let onStart: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Goethe A1 · A2").labelStyle(Theme.ink3(scheme))
+            Text("Goethe A1 · A2").labelStyle(Theme.placeholder)
 
             Spacer()
 
@@ -28,7 +27,7 @@ struct HomeView: View {
             PrimaryButton(
                 title: "Start",
                 trailing: "→",
-                tint: Theme.accent(scheme),
+                tint: Theme.primary,
                 action: onStart
             )
         }

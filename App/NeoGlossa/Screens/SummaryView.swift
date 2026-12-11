@@ -5,7 +5,6 @@ import NeoGlossaCore
 
 /// Only the misses. Not a summary of everything.
 struct SummaryView: View {
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.modelContext) private var context
     let store: StudyStore
     let onDone: () -> Void
@@ -16,22 +15,22 @@ struct SummaryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Session ended").labelStyle(Theme.ink3(scheme))
+            Text("Session ended").labelStyle(Theme.placeholder)
                 .padding(.bottom, Theme.Space.m)
 
             Text(headline)
                 .font(TypeScale.stat)
-                .foregroundStyle(Theme.ink(scheme))
+                .foregroundStyle(Theme.ink)
             Text(subline)
                 .font(TypeScale.secondary)
-                .foregroundStyle(Theme.ink2(scheme))
+                .foregroundStyle(Theme.secondary)
                 .padding(.top, 6)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(misses) { miss in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(miss.prompt).labelStyle(Theme.ink3(scheme))
+                            Text(miss.prompt).labelStyle(Theme.placeholder)
                             HStack(spacing: 6) {
                                 if let article = miss.article {
                                     GenderArticle(article: article, gender: Gender(article: article))
@@ -39,15 +38,15 @@ struct SummaryView: View {
                                 }
                                 Text(miss.word)
                                     .font(TypeScale.exampleDE)
-                                    .foregroundStyle(Theme.ink(scheme))
+                                    .foregroundStyle(Theme.ink)
                             }
                             Text(givenLine(miss))
                                 .font(TypeScale.secondary)
-                                .foregroundStyle(Theme.ink3(scheme))
+                                .foregroundStyle(Theme.placeholder)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, Theme.Space.s)
-                        Rectangle().fill(Theme.hair(scheme)).frame(height: 1)
+                        Rectangle().fill(Theme.border).frame(height: 1)
                     }
                 }
             }
@@ -64,7 +63,7 @@ struct SummaryView: View {
                 }
                 Button("Back to home", action: onDone)
                     .font(TypeScale.action)
-                    .foregroundStyle(Theme.ink2(scheme))
+                    .foregroundStyle(Theme.secondary)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
         }
