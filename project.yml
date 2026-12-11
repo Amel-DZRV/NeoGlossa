@@ -17,8 +17,17 @@ targets:
     platform: iOS
     sources:
       - path: App/NeoGlossa
+      # Compiled into the widget extension too, so the harness can draw the
+      # widget faces at exact size.
+      - path: App/Shared
     dependencies:
       - package: NeoGlossaCore
+      - target: NeoGlossaWidgets
+    entitlements:
+      path: App/Entitlements/NeoGlossa.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.amelior.neoglossa
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.amelior.neoglossa
@@ -32,11 +41,50 @@ targets:
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Recognises German answers on device.
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
-        CODE_SIGNING_ALLOWED: NO
+        # Ad-hoc ("Sign to Run Locally") signing: the simulator then applies
+        # the App Group entitlement. No team is needed; a device build is.
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGN_STYLE: Manual
+  NeoGlossaWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NeoGlossaWidgets
+      - path: App/Shared
+      # The design system (tokens, type scale, components) and the fonts, so
+      # the widget draws from the same source as the app.
+      - path: App/NeoGlossa/DesignSystem
+      - path: App/NeoGlossa/Resources/Fonts
+    dependencies:
+      - package: NeoGlossaCore
+    entitlements:
+      path: NeoGlossaWidgets/NeoGlossaWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.amelior.neoglossa
+    info:
+      path: NeoGlossaWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: NeoGlossa
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.amelior.neoglossa.widgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SKIP_INSTALL: YES
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGN_STYLE: Manual
 schemes:
   NeoGlossa:
     build:
       targets:
         NeoGlossa: all
+        NeoGlossaWidgets: all
     run:
       config: Debug

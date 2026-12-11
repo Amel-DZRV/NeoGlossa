@@ -57,7 +57,10 @@ struct RootView: View {
         }
         .task {
             if store == nil {
-                store = StudyStore(context: context, lexicon: lexicon)
+                let opened = StudyStore(context: context, lexicon: lexicon)
+                store = opened
+                // A new day changes "due today" with no answer to trigger it.
+                WidgetSnapshotStore.write(opened.widgetSnapshot())
             }
         }
     }
