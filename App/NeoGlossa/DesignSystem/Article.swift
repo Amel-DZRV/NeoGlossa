@@ -5,12 +5,17 @@ import SwiftUI
 
 /// The line under an article: solid, double or dashed, so the gender never
 /// relies on colour alone. Thickness follows the type size, as in the boards
-/// (13pt chip 2px, 20pt tile 3px, 64pt hero 4px; double adds 2px).
+/// (13pt chip 2px, 20pt tile 3px, 64pt hero 4px; double adds 2px). The iPad
+/// boards keep the same thickness up to 46pt text and draw the 104pt hero
+/// at 6px.
 struct LineCue: View {
     let cue: Gender.Cue?
     let color: Color
     /// Font size of the text it sits under, in design points.
     let fontSize: CGFloat
+
+    /// iPad factor: only the hero (64 -> 104pt) gets a thicker line.
+    static func padFactor(forFontSize size: CGFloat) -> CGFloat { size >= 60 ? 1.5 : 1 }
 
     /// Stroke height of a solid or dashed cue.
     static func thickness(forFontSize size: CGFloat) -> CGFloat {
@@ -27,10 +32,11 @@ struct LineCue: View {
     @Environment(\.layoutScale) private var k
 
     var body: some View {
-        let base = Self.thickness(forFontSize: fontSize) * k
+        let factor = k > 1 ? Self.padFactor(forFontSize: fontSize) : 1
+        let base = Self.thickness(forFontSize: fontSize) * factor
         switch cue {
         case .double:
-            let total = Self.totalHeight(for: .double, fontSize: fontSize) * k
+            let total = Self.totalHeight(for: .double, fontSize: fontSize) * factor
             let stripe = (total / 3).rounded()
             VStack(spacing: total - 2 * stripe) {
                 Rectangle().fill(color).frame(height: stripe)
@@ -55,8 +61,9 @@ private struct DashedLine: Shape {
     }
 }
 
-/// An article in its gender colour, over its line cue. `size` is the design
-/// point size (the iPad scale is applied for you).
+/// An article in its gender colour, over its line cue. `size` is the iPhone
+/// point size; the iPad board's size follows from it (13 -> 15, 16 -> 22,
+/// 20 -> 28, 32 -> 46, 64 -> 104).
 ///
 /// Verbs and prepositions pass `gender: nil`: plain ink with a neutral
 /// underline, so the coloured nouns read as a category, not decoration.
@@ -72,14 +79,27 @@ struct ArticleText: View {
         self.size = size
     }
 
+    /// The iPad board's point size for an iPhone article size.
+    static func padSize(for size: CGFloat) -> CGFloat {
+        switch size {
+        case 13: 15
+        case 16: 22
+        case 20: 28
+        case 32: 46
+        case 64: 104
+        default: (size * Layout.padScale).rounded()
+        }
+    }
+
     var body: some View {
-        let style = TypeStyle(size, .extraBold, tracking: -0.03)
+        let style = TypeStyle(size, .extraBold, tracking: -0.03, pad: Self.padSize(for: size))
         let color = gender?.text ?? Theme.ink
-        let cueHeight = LineCue.totalHeight(for: gender?.cue, fontSize: size) * k
-        let gap = (size >= 60 ? 2 : 1) * k
+        let factor = k > 1 ? LineCue.padFactor(forFontSize: size) : 1
+        let cueHeight = LineCue.totalHeight(for: gender?.cue, fontSize: size) * factor
+        let gap: CGFloat = size >= 60 ? 2 : 1
         Text(article)
             .font(style.font(scale: k))
-            .tracking(style.tracking * size * k)
+            .tracking(style.trackingPoints(scale: k))
             .foregroundStyle(color)
             .padding(.bottom, cueHeight + gap)
             .overlay(alignment: .bottom) {
@@ -108,13 +128,13 @@ struct GenderPill: View {
         Group {
             if let label {
                 Text(label)
-                    .typeStyle(TypeScale.chip, color: gender.text)
-                    .padding(.horizontal, 12 * k)
-                    .padding(.vertical, 4 * k)
+                    .typeStyle(TypeScale.chip.padded(19), color: gender.text)
+                    .padding(.horizontal, Layout.pick(12, 16, k))
+                    .padding(.vertical, Layout.pick(4, 5, k))
             } else {
                 ArticleText(gender.rawValue, gender: gender, size: size)
-                    .padding(.horizontal, (size > 13 ? 12 : 9) * k)
-                    .padding(.vertical, (size > 13 ? 5 : 3) * k)
+                    .padding(.horizontal, Layout.pick(size > 13 ? 12 : 9, 12, k))
+                    .padding(.vertical, Layout.pick(size > 13 ? 5 : 3, 5, k))
             }
         }
         .background(gender.bg, in: Capsule())
@@ -143,16 +163,16 @@ struct ArticleTile: View {
         case .tap:
             Button { action?() } label: {
                 ArticleText(gender.rawValue, gender: gender, size: 32)
-                    .frame(maxWidth: .infinity, minHeight: 96 * k)
-                    .background(gender.bg, in: RoundedRectangle(cornerRadius: Theme.Radius.card * k))
+                    .frame(maxWidth: .infinity, minHeight: Layout.pick(96, 132, k))
+                    .background(gender.bg, in: RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.card, k)))
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(gender.rawValue)
         case .summary:
             ArticleText(gender.rawValue, gender: gender, size: 20)
-                .frame(width: 56 * k, height: 56 * k)
-                .background(gender.bg, in: RoundedRectangle(cornerRadius: Theme.Radius.field * k))
+                .frame(width: Layout.pick(56, 76, k), height: Layout.pick(56, 76, k))
+                .background(gender.bg, in: RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.field, 24, k)))
                 .accessibilityHidden(true)
         }
     }
@@ -166,13 +186,13 @@ struct ArticleChip: View {
     let noun: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6 * k) {
+        HStack(alignment: .firstTextBaseline, spacing: Layout.pick(6, 8, k)) {
             ArticleText(gender.rawValue, gender: gender, size: 16)
-            Text(noun).typeStyle(TypeStyle(16, .extraBold), color: Theme.ink)
+            Text(noun).typeStyle(TypeStyle(16, .extraBold, pad: 22), color: Theme.ink)
         }
-        .padding(.horizontal, 12 * k)
-        .padding(.vertical, 6 * k)
-        .background(gender.bg, in: RoundedRectangle(cornerRadius: Theme.Radius.icon * k))
+        .padding(.horizontal, Layout.pick(12, 16, k))
+        .padding(.vertical, Layout.pick(6, 8, k))
+        .background(gender.bg, in: RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.icon, 19, k)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(gender.rawValue) \(noun)")
     }
@@ -188,22 +208,22 @@ struct ArticleHeroCard: View {
     var onWhy: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: 10 * k) {
+        VStack(spacing: Layout.pick(10, 14, k)) {
             ArticleText(gender.rawValue, gender: gender, size: 64)
             Text(noun)
                 .typeStyle(TypeScale.noun, color: Theme.ink)
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
-                .padding(.top, 6 * k)
-            HStack(spacing: 12 * k) {
+                .padding(.top, Layout.pick(6, 8, k))
+            HStack(spacing: Layout.pick(12, 16, k)) {
                 Text("\(gender.label) · \(gender.rawValue)")
-                    .typeStyle(TypeScale.secondary, color: Theme.secondary)
+                    .typeStyle(TypeScale.secondary.padded(18), color: Theme.secondary)
                 if let onWhy {
                     Button(action: onWhy) {
                         Text("Why?")
                             .typeStyle(TypeScale.chip, color: Theme.ink)
-                            .padding(.horizontal, 14 * k)
-                            .frame(minHeight: Theme.Space.touchTarget * k)
+                            .padding(.horizontal, Layout.pick(14, 20, k))
+                            .frame(minHeight: Layout.pick(Theme.Space.touchTarget, 52, k))
                             .background(Theme.surface, in: Capsule())
                             .overlay { Capsule().strokeBorder(Theme.border, lineWidth: 1) }
                             .contentShape(Capsule())
@@ -211,12 +231,12 @@ struct ArticleHeroCard: View {
                     .buttonStyle(PressableStyle())
                 }
             }
-            .padding(.top, 6 * k)
+            .padding(.top, Layout.pick(6, 8, k))
         }
-        .padding(.horizontal, 16 * k)
-        .padding(.vertical, 24 * k)
+        .padding(.horizontal, Layout.pick(16, 24, k))
+        .padding(.vertical, Layout.pick(24, 32, k))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(gender.bg, in: RoundedRectangle(cornerRadius: Theme.Radius.hero * k))
+        .background(gender.bg, in: RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.hero, k)))
         .accessibilityElement(children: .contain)
     }
 }
@@ -234,12 +254,12 @@ struct ChoiceTile: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card * k)
+        let shape = RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.card, k))
         Button(action: action) {
             Text(title)
-                .typeStyle(TypeScale.gradeLabel, color: Theme.ink)
-                .padding(.horizontal, 6 * k)
-                .frame(maxWidth: .infinity, minHeight: 84 * k)
+                .typeStyle(TypeScale.choiceLabel, color: Theme.ink)
+                .padding(.horizontal, Layout.pick(6, 8, k))
+                .frame(maxWidth: .infinity, minHeight: Layout.pick(84, 113, k))
                 .background(Theme.surface, in: shape)
                 .overlay { shape.strokeBorder(Theme.border, lineWidth: 1) }
                 .contentShape(shape)

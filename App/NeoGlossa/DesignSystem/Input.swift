@@ -28,7 +28,7 @@ struct AnswerField: View {
     }
 
     var body: some View {
-        HStack(spacing: 8 * k) {
+        HStack(spacing: Layout.pick(8, 10, k)) {
             TextField(
                 "",
                 text: $text,
@@ -42,12 +42,12 @@ struct AnswerField: View {
             .accessibilityLabel("Your answer")
 
             Button(action: onMic) {
-                IconImage(systemName: Icon.mic, size: 22)
+                IconImage(systemName: Icon.mic, size: 22, padSize: 28)
                     .foregroundStyle(isListening ? Theme.onPrimary : Theme.primary)
-                    .frame(width: 46 * k, height: 46 * k)
+                    .frame(width: Layout.pick(46, 60, k), height: Layout.pick(46, 60, k))
                     .background(
                         isListening ? Theme.primary : Theme.chip,
-                        in: RoundedRectangle(cornerRadius: Theme.Radius.mic * k)
+                        in: RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.mic, k))
                     )
                     .contentShape(Rectangle())
             }
@@ -55,12 +55,12 @@ struct AnswerField: View {
             .accessibilityLabel("Answer by voice")
             .accessibilityAddTraits(isListening ? .isSelected : [])
         }
-        .padding(.leading, 20 * k)
-        .padding(.trailing, 10 * k)
-        .frame(height: Theme.Space.inputHeight * k)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.input * k))
+        .padding(.leading, Layout.pick(20, 28, k))
+        .padding(.trailing, Layout.pick(10, 14, k))
+        .frame(height: Layout.pick(Theme.Space.inputHeight, 84, k))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.input, k)))
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.input * k).strokeBorder(Theme.border, lineWidth: 1)
+            RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.input, k)).strokeBorder(Theme.border, lineWidth: 1)
         }
     }
 }
@@ -77,8 +77,8 @@ struct SearchField: View {
     }
 
     var body: some View {
-        HStack(spacing: 10 * k) {
-            IconImage(systemName: Icon.search, size: 18).foregroundStyle(Theme.secondary)
+        HStack(spacing: Layout.pick(10, 12, k)) {
+            IconImage(systemName: Icon.search, size: 18, padSize: 22).foregroundStyle(Theme.secondary)
             TextField(
                 "",
                 text: $text,
@@ -90,11 +90,11 @@ struct SearchField: View {
             .submitLabel(.search)
             .accessibilityLabel(placeholder)
         }
-        .padding(.horizontal, 16 * k)
-        .frame(height: Layout.pick(52, 64, k))
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.field * k))
+        .padding(.horizontal, Layout.pick(16, 20, k))
+        .frame(height: Layout.pick(52, 60, k))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.field, k)))
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.field * k).strokeBorder(Theme.border, lineWidth: 1)
+            RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.field, k)).strokeBorder(Theme.border, lineWidth: 1)
         }
     }
 }
@@ -117,20 +117,20 @@ struct ListRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12 * k) {
-                VStack(alignment: .leading, spacing: 1 * k) {
+            HStack(spacing: Layout.pick(12, 14, k)) {
+                VStack(alignment: .leading, spacing: Layout.pick(1, 2, k)) {
                     Text(title).typeStyle(TypeScale.rowTitle, color: Theme.ink)
                     if let detail {
-                        Text(detail).typeStyle(TypeScale.caption, color: Theme.secondary)
+                        Text(detail).typeStyle(TypeScale.listDetail, color: Theme.secondary)
                     }
                 }
                 Spacer(minLength: 0)
                 if let level { LevelTag(level) }
-                IconImage(systemName: Icon.forward, size: 16).foregroundStyle(Theme.chevron)
+                IconImage(systemName: Icon.forward, size: 16, padSize: 20).foregroundStyle(Theme.chevron)
             }
-            .padding(.horizontal, 16 * k)
-            .padding(.vertical, 10 * k)
-            .frame(maxWidth: .infinity, minHeight: 60 * k, alignment: .leading)
+            .padding(.horizontal, Layout.pick(16, 22, k))
+            .padding(.vertical, Layout.pick(10, 12, k))
+            .frame(maxWidth: .infinity, minHeight: Layout.pick(60, 72, k), alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
@@ -154,13 +154,13 @@ struct ListGroup<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8 * k) {
+        VStack(alignment: .leading, spacing: Layout.pick(8, 10, k)) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).typeStyle(TypeScale.groupHeading, color: Theme.ink)
                 Spacer(minLength: 0)
-                Text("\(count)").typeStyle(TypeScale.caption, color: Theme.secondary)
+                Text("\(count)").typeStyle(TypeScale.listDetail, color: Theme.secondary)
             }
-            .padding(.horizontal, 4 * k)
+            .padding(.horizontal, Layout.pick(4, 6, k))
             .accessibilityAddTraits(.isHeader)
 
             VStack(spacing: 0) {
@@ -171,11 +171,11 @@ struct ListGroup<Content: View>: View {
                     }
                 }
             }
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card * k))
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.card, 28, k)))
             .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.card * k).strokeBorder(Theme.border, lineWidth: 1)
+                RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.card, 28, k)).strokeBorder(Theme.border, lineWidth: 1)
             }
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card * k))
+            .clipShape(RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.card, 28, k)))
         }
     }
 }

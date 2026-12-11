@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// Size-class driven layout, so a component draws the iPhone design on a
-/// phone and the same design ~1.35x on iPad (regular width).
+/// Size-class driven layout. The iPad boards are not a uniform scale-up of
+/// the iPhone ones, so every component reads one value per device class
+/// (`Layout.pick(phone, pad, k)`, `TypeStyle.padSize`) taken from the boards;
+/// see `design/ipad-scale.md`. `padScale` survives only as the fallback for a
+/// value no iPad board draws.
 public enum Layout {
-    /// iPad is the iPhone design scaled about 1.35x.
+    /// Fallback multiplier for a value the iPad boards do not show.
     public static let padScale: CGFloat = 1.35
     /// Review, Session start, Summary and Why? sit in a centred column.
     public static let columnMaxWidth: CGFloat = 640
@@ -12,10 +15,29 @@ public enum Layout {
         sizeClass == .regular ? padScale : 1
     }
 
-    /// A value the boards draw differently on iPad rather than at exactly
-    /// 1.35x (icon buttons 44 -> 52, mode tiles 118 -> 188).
+    /// One value per device class: the iPhone board's, or the iPad board's.
+    /// `scale` is the environment's `layoutScale` (above 1 means iPad).
     public static func pick(_ phone: CGFloat, _ pad: CGFloat, _ scale: CGFloat) -> CGFloat {
         scale > 1 ? pad : phone
+    }
+
+    /// The iPad board's corner radius for an iPhone radius token: cards
+    /// 24 -> 32, hero 32 -> 40, buttons 20 -> 24, input 22 -> 28, search and
+    /// summary tile 18 -> 20, mic 16 -> 20, icon buttons 14 -> 16, tile icon
+    /// chips 12 -> 18. Other values fall back to the 1.35x multiplier.
+    public static func radius(_ phone: CGFloat, _ scale: CGFloat) -> CGFloat {
+        guard scale > 1 else { return phone }
+        switch phone {
+        case 12: return 18
+        case 14: return 16
+        case 16: return 20
+        case 18: return 20
+        case 20: return 24
+        case 22: return 28
+        case 24: return 32
+        case 32: return 40
+        default: return (phone * padScale).rounded()
+        }
     }
 
     /// Side padding: 24 on iPhone, 48 on iPad.
@@ -36,6 +58,8 @@ private struct LayoutScaleKey: EnvironmentKey {
 extension EnvironmentValues {
     /// 1 on iPhone / compact width, 1.35 on iPad / regular width. Set by
     /// `.layoutScaled()`; defaults to 1 so previews and sheets still work.
+    /// Read it as a device flag (`Layout.pick`); components no longer
+    /// multiply their metrics by it.
     var layoutScale: CGFloat {
         get { self[LayoutScaleKey.self] }
         set { self[LayoutScaleKey.self] = newValue }
@@ -68,9 +92,9 @@ private struct PageFrame: ViewModifier {
 }
 
 extension View {
-    /// Apply once at the root: every component below scales with the size
-    /// class. Reading the size class here (not in each component) keeps all
-    /// of them in step.
+    /// Apply once at the root: every component below picks its iPhone or
+    /// iPad value from the size class. Reading it here (not in each
+    /// component) keeps all of them in step.
     func layoutScaled() -> some View { modifier(LayoutScaled()) }
 
     /// Page padding from the boards (24 / 48 sides; top and bottom are the
