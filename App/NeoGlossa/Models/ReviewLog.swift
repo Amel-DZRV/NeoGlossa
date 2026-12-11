@@ -65,6 +65,10 @@ final class StudyMeta {
     /// Daily study minutes, the one user setting. Stored raw; read through
     /// `StudySettings.clamp` so a bad value can never reach the throttle.
     var dailyMinutes: Int = StudySettings.defaultMinutes
+    /// The day `newWordsToday` belongs to, so the daily new-word cap holds
+    /// across several sessions on one day and resets by itself on the next.
+    var newWordsDay: Date = Date.distantPast
+    var newWordsToday: Int = 0
 
     init(startedOn: Date = Date()) {
         self.startedOn = startedOn
