@@ -126,11 +126,14 @@ final class StudyStore {
         )
     }
 
-    /// The widget's figures. `commit` hands them to the widget.
+    /// The widget's figures, built from one fetch. Costly (a full day plan),
+    /// so callers write it only when a widget would show something new: at
+    /// launch, on the first answer of the day, and when a session ends.
     func widgetSnapshot(now: Date = Date()) -> WidgetSnapshot {
         let days = meta().studiedDays
-        let counts = dayPlan(mode: .mixed, records: allRecords(), now: now).counts
-        let inDeck = allRecords().filter { lexemesById[$0.lexemeId] != nil }
+        let records = allRecords()
+        let counts = dayPlan(mode: .mixed, records: records, now: now).counts
+        let inDeck = records.filter { lexemesById[$0.lexemeId] != nil }
         let today = calendar.startOfDay(for: now)
         return WidgetSnapshot(
             streakDays: StudyCalendar.streak(studiedDays: days, now: now, calendar: calendar),
@@ -261,6 +264,7 @@ final class StudyStore {
     func endSession() {
         queue = Array(queue.prefix(position))
         try? context.save()
+        WidgetSnapshotStore.write(widgetSnapshot())
     }
 
     private func rollingAverageSeconds(now: Date) -> Double? {
@@ -342,11 +346,17 @@ final class StudyStore {
         position += 1
         // The streak counts days actually studied, not days the Start button
         // was tapped, so it is marked on the first answered card.
+        let firstAnswerToday = !meta().studiedDays.contains(calendar.startOfDay(for: now))
         meta().markStudied(now, calendar: calendar)
         try? context.save()
-        // Every answer changes the figures; the last one is the session end.
-        WidgetSnapshotStore.write(widgetSnapshot(now: now))
-        return position >= queue.count
+        // The widget shows the streak, "done today" and the due counts. Only
+        // the first answer of the day (done flips) and the last one change
+        // what it needs to show now; the snapshot is too costly per answer.
+        let finished = position >= queue.count
+        if firstAnswerToday || finished {
+            WidgetSnapshotStore.write(widgetSnapshot(now: now))
+        }
+        return finished
     }
 
     private func recordMiss(record: CardRecord, lexeme: Lexeme, given: String, now: Date) {

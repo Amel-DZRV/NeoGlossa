@@ -100,9 +100,9 @@ public enum Theme {
         public static let l: CGFloat = 40
         /// Side padding. 24 on iPhone, 48 on iPad (see `Layout.pageSide`).
         public static let gutter: CGFloat = 24
-        /// Extra top/bottom padding on top of the safe area. The boards'
-        /// 60 / 34 stand in for the status bar and home indicator, which the
-        /// safe area already covers.
+        /// Legacy extra padding on top of the safe area, used only by the old
+        /// review view. Pages use `Layout.pageTop` / `pageBottom`, which are
+        /// measured from the screen edge.
         public static let safeTop: CGFloat = 16
         public static let safeBottom: CGFloat = 16
         public static let primaryActionHeight: CGFloat = 58

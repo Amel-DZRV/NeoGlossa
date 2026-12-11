@@ -37,7 +37,8 @@ public struct NewCardThrottle: Sendable {
     }
 
     /// - Parameter introducedToday: words already introduced today, so a
-    ///   second session on the same day cannot exceed the daily cap.
+    ///   second ordinary session on the same day cannot exceed the daily cap.
+    ///   Study ahead is the one deliberate exception (see `DayPlanner`).
     public func newCardCount(
         dueReviewCount: Int,
         averageSecondsPerCard: Double,

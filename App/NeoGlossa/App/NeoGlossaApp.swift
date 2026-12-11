@@ -21,7 +21,15 @@ struct NeoGlossaApp: App {
         do {
             container = try ModelContainer(
                 for: CardRecord.self, ReviewLogEntry.self, ErrorLogEntry.self, StudyMeta.self,
-                configurations: ModelConfiguration(isStoredInMemoryOnly: Self.inMemory)
+                configurations: ModelConfiguration(
+                    isStoredInMemoryOnly: Self.inMemory,
+                    // The app now carries an App Group entitlement (for the widget), and
+                    // the default `.automatic` would then open the store inside the group
+                    // container, orphaning the existing store in Application Support.
+                    // Backup.write at session end would overwrite the backup with an
+                    // empty state. The widget reads a JSON snapshot, never the store.
+                    groupContainer: .none
+                )
             )
         } catch {
             fatalError("Could not open the store: \(error)")

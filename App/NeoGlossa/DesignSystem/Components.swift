@@ -1,9 +1,11 @@
 import SwiftUI
 
-// Shared building blocks. Every metric is the iPhone board's value times the
-// environment's `layoutScale` (1 on iPhone, 1.35 on iPad), so a component is
-// drawn once and adapts. See Article.swift, Study.swift and Input.swift for
-// the rest of the library.
+// Shared building blocks. Every metric has one value per device class, read
+// from the iPhone and iPad boards (`Layout.pick(phone, pad, k)`, where `k` is
+// the environment's `layoutScale`; above 1 is iPad). The iPad boards are not
+// a uniform scale-up, so nothing here multiplies by `k`. The values are
+// tabulated in design/ipad-scale.md. See Article.swift, Study.swift and
+// Input.swift for the rest of the library.
 
 /// SF Symbols closest to the boards' 2.2px line icons.
 enum Icon {
@@ -27,16 +29,19 @@ enum Icon {
     static let search = "magnifyingglass"
 }
 
-/// A bordered icon, sized for the boards' 2.2px strokes.
+/// A bordered icon, sized for the boards' 2.2px strokes. `size` is the
+/// iPhone point size, `padSize` the iPad board's (1.35x when the iPad boards
+/// do not draw the icon).
 struct IconImage: View {
     @Environment(\.layoutScale) private var k
     let systemName: String
     var size: CGFloat = 20
+    var padSize: CGFloat?
     var weight: Font.Weight = .semibold
 
     var body: some View {
         Image(systemName: systemName)
-            .font(.system(size: size * k, weight: weight))
+            .font(.system(size: k > 1 ? (padSize ?? (size * Layout.padScale).rounded()) : size, weight: weight))
             .accessibilityHidden(true)
     }
 }
@@ -50,7 +55,8 @@ struct PressableStyle: ButtonStyle {
 
 // MARK: - Buttons
 
-/// The full-width action: 58 high, radius 20.
+/// The full-width action: 58 high, radius 20 (iPad 68 / 24, label 22, icon
+/// 26, gap 12; `.tall` is the 72pt button on Review and Summary).
 ///
 /// `.primary` is the green fill (Start, Submit, Begin, Got it). `.wrong` is
 /// the red Again button with its subline ("3 cards from now"), 64 high.
@@ -62,12 +68,20 @@ struct PrimaryButton: View {
         case outlined
     }
 
+    /// iPad height: Home, Session start and the sheets draw 68; Review front
+    /// and Summary draw 72. The iPhone height is 58 either way.
+    enum Height {
+        case standard
+        case tall
+    }
+
     @Environment(\.layoutScale) private var k
     let title: String
     var kind: Kind = .primary
     var leadingIcon: String?
     var trailingIcon: String?
     var isEnabled = true
+    var height: Height = .standard
     let action: () -> Void
 
     init(
@@ -76,6 +90,7 @@ struct PrimaryButton: View {
         leadingIcon: String? = nil,
         trailingIcon: String? = nil,
         isEnabled: Bool = true,
+        height: Height = .standard,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -83,6 +98,7 @@ struct PrimaryButton: View {
         self.leadingIcon = leadingIcon
         self.trailingIcon = trailingIcon
         self.isEnabled = isEnabled
+        self.height = height
         self.action = action
     }
 
@@ -93,13 +109,16 @@ struct PrimaryButton: View {
             .opacity(isEnabled ? 1 : 0.45)
     }
 
+    private var isWrong: Bool { if case .wrong = kind { true } else { false } }
+
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Theme.Radius.button * k)
+        // The Again button is a grade-size button: 88 high, radius 26.
+        RoundedRectangle(cornerRadius: isWrong ? Layout.pick(Theme.Radius.button, 26, k) : Layout.radius(Theme.Radius.button, k))
     }
 
     private var label: some View {
         content
-            .frame(maxWidth: .infinity, minHeight: height * k)
+            .frame(maxWidth: .infinity, minHeight: buttonHeight)
             .background(fill, in: shape)
             .overlay { if case .outlined = kind { shape.strokeBorder(Theme.primary, lineWidth: 1.5) } }
             .contentShape(shape)
@@ -108,25 +127,26 @@ struct PrimaryButton: View {
     @ViewBuilder private var content: some View {
         switch kind {
         case .wrong(let subline):
-            VStack(spacing: 2 * k) {
-                Text(title).typeStyle(TypeScale.buttonLabel)
+            VStack(spacing: 2) {
+                Text(title).typeStyle(TypeScale.buttonLabel.padded(23))
                 Text(subline).typeStyle(TypeScale.caption, color: Color.white.opacity(0.9))
             }
             .foregroundStyle(Theme.onPrimary)
         case .primary, .outlined:
-            HStack(spacing: 10 * k) {
-                if let leadingIcon { IconImage(systemName: leadingIcon, size: 22) }
+            HStack(spacing: Layout.pick(10, 12, k)) {
+                if let leadingIcon { IconImage(systemName: leadingIcon, size: 22, padSize: 26) }
                 Text(title).typeStyle(TypeScale.buttonLabel)
-                if let trailingIcon { IconImage(systemName: trailingIcon, size: 22) }
+                if let trailingIcon { IconImage(systemName: trailingIcon, size: 22, padSize: 26) }
             }
-            .padding(.horizontal, 16 * k)
+            .padding(.horizontal, Layout.pick(16, 22, k))
             .foregroundStyle(isOutlined ? Theme.primary : Theme.onPrimary)
         }
     }
 
     private var isOutlined: Bool { if case .outlined = kind { true } else { false } }
-    private var height: CGFloat {
-        if case .wrong = kind { Theme.Space.gradeHeight } else { Theme.Space.primaryActionHeight }
+    private var buttonHeight: CGFloat {
+        if isWrong { return Layout.pick(Theme.Space.gradeHeight, 88, k) }
+        return Layout.pick(Theme.Space.primaryActionHeight, height == .tall ? 72 : 68, k)
     }
     private var fill: Color {
         switch kind {
@@ -147,9 +167,9 @@ struct GradeButton: View {
     let action: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.button * k)
+        let shape = RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.button, 26, k))
         Button(action: action) {
-            VStack(spacing: 2 * k) {
+            VStack(spacing: 2) {
                 Text(title).typeStyle(TypeScale.gradeLabel)
                 Text(interval).typeStyle(
                     TypeScale.captionNumber,
@@ -157,7 +177,7 @@ struct GradeButton: View {
                 )
             }
             .foregroundStyle(isEmphasised ? Theme.onPrimary : Theme.ink)
-            .frame(maxWidth: .infinity, minHeight: Theme.Space.gradeHeight * k)
+            .frame(maxWidth: .infinity, minHeight: Layout.pick(Theme.Space.gradeHeight, 88, k))
             .background(isEmphasised ? Theme.primary : Theme.surface, in: shape)
             .overlay { if !isEmphasised { shape.strokeBorder(Theme.border, lineWidth: 1) } }
             .contentShape(shape)
@@ -185,11 +205,11 @@ struct IconButton: View {
     var body: some View {
         let side = Layout.pick(Theme.Space.touchTarget, 52, k)
         Button(action: action) {
-            IconImage(systemName: systemName, size: 20)
+            IconImage(systemName: systemName, size: 20, padSize: 24)
                 .foregroundStyle(Theme.ink)
                 .frame(width: side, height: side)
                 .overlay {
-                    RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.icon, 16, k))
+                    RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.icon, k))
                         .strokeBorder(Theme.border, lineWidth: 1)
                 }
                 .contentShape(Rectangle())
@@ -213,11 +233,11 @@ struct BorderedTextButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .typeStyle(TypeScale.searchInput.withWeight(.extraBold), color: Theme.ink)
-                .padding(.horizontal, 20 * k)
+                .typeStyle(TypeScale.searchInput.withWeight(.extraBold).padded(18), color: Theme.ink)
+                .padding(.horizontal, Layout.pick(20, 26, k))
                 .frame(minHeight: Layout.pick(Theme.Space.touchTarget, 52, k))
                 .overlay {
-                    RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.icon, 16, k))
+                    RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.icon, k))
                         .strokeBorder(Theme.border, lineWidth: 1)
                 }
                 .contentShape(Rectangle())
@@ -229,30 +249,37 @@ struct BorderedTextButton: View {
 // MARK: - Containers
 
 /// White container with a 1px border (named SurfaceCard because the model layer owns `Card`). Radius 24 for cards, 32 for hero
-/// cards; padding 0 for a card that holds full-bleed rows.
+/// cards; padding 0 for a card that holds full-bleed rows. `radius` is the
+/// iPhone token; the iPad board's radius follows from it (`Layout.radius`).
+/// `padding` is the iPhone padding; on iPad it is multiplied by 1.35 unless
+/// `padPadding` gives the iPad board's value (Home's progress card: 28).
 struct SurfaceCard<Content: View>: View {
     @Environment(\.layoutScale) private var k
     var radius: CGFloat
     var padding: CGFloat
+    var padPadding: CGFloat?
     var content: Content
 
     init(
         radius: CGFloat = Theme.Radius.card,
         padding: CGFloat = 18,
+        padPadding: CGFloat? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.radius = radius
         self.padding = padding
+        self.padPadding = padPadding
         self.content = content()
     }
 
     var body: some View {
+        let corner = Layout.radius(radius, k)
         content
-            .padding(padding * k)
+            .padding(k > 1 ? (padPadding ?? padding * k) : padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: radius * k))
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: corner))
             .overlay {
-                RoundedRectangle(cornerRadius: radius * k).strokeBorder(Theme.border, lineWidth: 1)
+                RoundedRectangle(cornerRadius: corner).strokeBorder(Theme.border, lineWidth: 1)
             }
     }
 }
@@ -265,7 +292,8 @@ struct CardDivider: View {
 }
 
 /// A card that is one tap: icon chip, title, subline, chevron. The Home
-/// Grammar card.
+/// Grammar card: 76 high on iPhone, 96 on iPad (title 17 / 22, subline 13 /
+/// 16, chevron 20, line boxes 22 + 18 and 27 + 21 with a 2pt gap).
 struct NavCard: View {
     @Environment(\.layoutScale) private var k
     let systemImage: String
@@ -275,19 +303,23 @@ struct NavCard: View {
     let action: () -> Void
 
     var body: some View {
-        let radius = Theme.Radius.card * k
+        let radius = Layout.radius(Theme.Radius.card, k)
         Button(action: action) {
             HStack(spacing: Layout.pick(14, 22, k)) {
                 IconChip(systemName: systemImage, side: Layout.pick(44, 56, k), radius: Layout.pick(14, 18, k))
-                VStack(alignment: .leading, spacing: 2 * k) {
-                    Text(title).typeStyle(TypeScale.cardTitle, color: Theme.ink)
-                    Text(subtitle).typeStyle(TypeScale.caption, color: Theme.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .typeStyle(TypeScale.navTitle, color: Theme.ink)
+                        .frame(height: Layout.pick(22, 27, k), alignment: .leading)
+                    Text(subtitle)
+                        .typeStyle(TypeScale.caption, color: Theme.secondary)
+                        .frame(height: Layout.pick(18, 21, k), alignment: .leading)
                 }
                 Spacer(minLength: 0)
-                IconImage(systemName: Icon.forward, size: 18).foregroundStyle(Theme.secondary)
+                IconImage(systemName: Icon.forward, size: 18, padSize: 18).foregroundStyle(Theme.secondary)
             }
-            .padding(.horizontal, 16 * k)
-            .frame(maxWidth: .infinity, minHeight: 76 * k)
+            .padding(.horizontal, Layout.pick(16, 24, k))
+            .frame(maxWidth: .infinity, minHeight: Layout.pick(76, 96, k))
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: radius))
             .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(Theme.border, lineWidth: 1) }
             .contentShape(Rectangle())
@@ -299,16 +331,22 @@ struct NavCard: View {
 }
 
 /// A soft-green rounded square holding an icon (Grammar card, mode tiles,
-/// empty state).
+/// empty state). `side`, `radius` and `glyph` are final points: the caller
+/// picks them per device class. The glyph defaults to half the chip.
 struct IconChip: View {
     let systemName: String
     var side: CGFloat = 44
     var radius: CGFloat = Theme.Radius.icon
     var fill: Color = Theme.chip
     var ink: Color = Theme.primary
+    var glyph: CGFloat?
+
+    private var glyphSize: CGFloat {
+        glyph ?? (side >= 52 ? (side * 0.46).rounded() : 20)
+    }
 
     var body: some View {
-        IconImage(systemName: systemName, size: side >= 52 ? 24 : 20)
+        IconImage(systemName: systemName, size: glyphSize, padSize: glyphSize)
             .foregroundStyle(ink)
             .frame(width: side, height: side)
             .background(fill, in: RoundedRectangle(cornerRadius: radius))
@@ -317,10 +355,12 @@ struct IconChip: View {
 
 /// The grabber at the top of the Why? sheet.
 struct SheetGrabber: View {
+    @Environment(\.layoutScale) private var k
+
     var body: some View {
         Capsule()
             .fill(Theme.sheetHandle)
-            .frame(width: 40, height: 5)
+            .frame(width: Layout.pick(40, 54, k), height: Layout.pick(5, 7, k))
             .accessibilityHidden(true)
     }
 }
@@ -335,26 +375,29 @@ struct EmptyState: View {
     let action: () -> Void
 
     var body: some View {
-        VStack(spacing: 10 * k) {
-            IconChip(systemName: systemImage, side: 72 * k, radius: Theme.Radius.card * k)
+        VStack(spacing: Layout.pick(10, 14, k)) {
+            IconChip(
+                systemName: systemImage, side: Layout.pick(72, 97, k),
+                radius: Layout.radius(Theme.Radius.card, k), glyph: Layout.pick(27, 36, k)
+            )
             Text(title)
                 .typeStyle(TypeScale.heading, color: Theme.ink)
                 .multilineTextAlignment(.center)
-                .padding(.top, 8 * k)
+                .padding(.top, Layout.pick(8, 11, k))
             Text(message)
                 .typeStyle(TypeScale.body, color: Theme.secondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 280 * k)
+                .frame(maxWidth: Layout.pick(280, 378, k))
             Button(action: action) {
                 Text(buttonTitle)
-                    .typeStyle(TypeScale.searchInput.withWeight(.extraBold), color: Theme.primary)
-                    .padding(.horizontal, 24 * k)
-                    .frame(minHeight: 48 * k)
+                    .typeStyle(TypeScale.searchInput.withWeight(.extraBold).padded(22), color: Theme.primary)
+                    .padding(.horizontal, Layout.pick(24, 32, k))
+                    .frame(minHeight: Layout.pick(48, 65, k))
                     .overlay { Capsule().strokeBorder(Theme.primary, lineWidth: 1.5) }
                     .contentShape(Capsule())
             }
             .buttonStyle(PressableStyle())
-            .padding(.top, 10 * k)
+            .padding(.top, Layout.pick(10, 14, k))
         }
         .frame(maxWidth: .infinity)
     }
@@ -392,7 +435,7 @@ struct ProgressBar: View {
     }
 
     var body: some View {
-        VStack(spacing: 8 * k) {
+        VStack(spacing: Layout.pick(8, 12, k)) {
             Capsule()
                 .fill(Theme.track)
                 .frame(height: Layout.pick(10, 14, k))
@@ -402,11 +445,15 @@ struct ProgressBar: View {
                     }
                 }
             if title != nil || valueText != nil {
-                HStack(alignment: .firstTextBaseline, spacing: 8 * k) {
-                    if let title { Text(title).typeStyle(TypeScale.label, color: Theme.ink) }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let title {
+                        Text(title).typeStyle(TypeScale.label, color: Theme.ink)
+                            .frame(height: Layout.pick(20, 24, k))
+                    }
                     Spacer(minLength: 0)
                     Text(valueText ?? "\(value)/\(total)")
                         .typeStyle(TypeScale.secondaryNumber, color: Theme.secondary)
+                        .frame(height: Layout.pick(20, 24, k))
                 }
             }
         }

@@ -74,8 +74,8 @@ public struct HomeStats: Sendable, Equatable {
     }
 }
 
-/// What the home-screen widget shows. Computed by the store; writing it to
-/// the shared container is the widget track's job.
+/// What the home-screen widget shows. Computed by `StudyStore.widgetSnapshot`
+/// and written to the shared container by `WidgetSnapshotStore`.
 public struct WidgetSnapshot: Codable, Sendable, Equatable {
     public let streakDays: Int
     public let todayDone: Bool

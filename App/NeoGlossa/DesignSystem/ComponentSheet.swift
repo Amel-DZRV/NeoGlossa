@@ -60,6 +60,9 @@ struct ComponentSheet: View {
             labelled("PrimaryButton .primary with trailing arrow") {
                 PrimaryButton("Start", trailingIcon: Icon.arrow) {}
             }
+            labelled("PrimaryButton .tall (Review Submit, Summary: iPad 72)") {
+                PrimaryButton("Submit", height: .tall) {}
+            }
             labelled("PrimaryButton .primary, disabled") {
                 PrimaryButton("Submit", isEnabled: false) {}
             }
@@ -247,7 +250,8 @@ struct ComponentSheet: View {
             labelled("Chip .soft / .outlined / .solid / .small") {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
-                        Chip("Noun")
+                        Chip("Day 1 · 8 new words")
+                        Chip("Noun", size: .card)
                         Chip("+ Dativ", style: .solid)
                         Chip("article missing", size: .small)
                     }

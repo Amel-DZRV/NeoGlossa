@@ -49,15 +49,16 @@ struct ThrottleTests {
         // 220 reviews at 12s leave 60s of the 45-minute budget: 2 new at 25s.
         let heavy = throttle.newCardCount(dueReviewCount: 220, averageSecondsPerCard: 12)
         #expect(light == 8)       // capped by the daily cap
-        #expect(heavy < light)    // squeezed by the clock
-        #expect(heavy > 0)
+        #expect(heavy == 2)       // 60s / 25s per new card, rounded down
     }
 
     @Test("A slower user gets fewer new cards for the same review count")
     func slowerUserGetsFewer() {
         let quick = throttle.newCardCount(dueReviewCount: 180, averageSecondsPerCard: 8)
         let slow = throttle.newCardCount(dueReviewCount: 180, averageSecondsPerCard: 16)
-        #expect(slow < quick)
+        // 180 x 16s is 48 minutes: over the 45-minute budget, nothing is left.
+        #expect(quick == 8)
+        #expect(slow == 0)
     }
 
     @Test("A bigger time budget buys a higher cap")

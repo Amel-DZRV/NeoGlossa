@@ -8,13 +8,13 @@ public struct Introducer: Sendable {
 
     public init() {}
 
-    /// Introduce the next `count` words in catalogue order, keeping only the
-    /// cards of `mode`.
+    /// Introduce the next `count` words of `mode` in catalogue order.
     ///
-    /// The daily budget is spent on the catalogue as a whole (A1 first), then
-    /// narrowed to the mode: a nouns session gets the nouns among the next
-    /// words, so the per-mode counts on Home add up to the mixed one and the
-    /// cap holds however the user splits their day.
+    /// Words outside the mode are skipped without spending any of `count`, so
+    /// a nouns-only user is never starved by verbs and prepositions sitting
+    /// ahead of the next noun. The A1-before-A2 gate therefore holds within a
+    /// mode: an A2 noun waits for the A1 nouns, not for A1 verbs. In `mixed`
+    /// nothing is skipped.
     ///
     /// - Parameters:
     ///   - catalogue: every card-bearing lexeme, already A1-first.
@@ -35,15 +35,17 @@ public struct Introducer: Sendable {
 
         for lexeme in catalogue where !alreadyIntroduced.contains(lexeme.id) {
             if introduced >= count { break }
-            guard let created = self.cards(for: lexeme, on: day, calendar: calendar) else { continue }
+            guard mode.includes(pos: lexeme.pos),
+                  let created = self.cards(for: lexeme, on: day, calendar: calendar)
+            else { continue }
             introduced += 1
-            if mode.includes(pos: lexeme.pos) { cards.append(contentsOf: created) }
+            cards.append(contentsOf: created)
         }
         return cards
     }
 
-    /// Study ahead: the next `count` unintroduced words of `mode` itself,
-    /// regardless of what else the catalogue holds next.
+    /// Study ahead: the next `count` unintroduced words of `mode`. The same
+    /// walk as `introduce`; the caller decides how many to allow.
     public func introduceAhead(
         from catalogue: [Lexeme],
         alreadyIntroduced: Set<Int>,
@@ -53,8 +55,8 @@ public struct Introducer: Sendable {
         calendar: Calendar = .current
     ) -> [Card] {
         introduce(
-            from: catalogue.filter { mode.includes(pos: $0.pos) },
-            alreadyIntroduced: alreadyIntroduced, count: count, on: day, calendar: calendar
+            from: catalogue, alreadyIntroduced: alreadyIntroduced, count: count,
+            on: day, calendar: calendar, mode: mode
         )
     }
 

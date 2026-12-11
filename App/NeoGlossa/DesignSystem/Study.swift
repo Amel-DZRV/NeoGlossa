@@ -43,46 +43,50 @@ struct ModeTile: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.card, 32, k))
+        let shape = RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.card, k))
         let ink = isSelected ? Theme.onPrimary : Theme.ink
         let sub = isSelected ? Theme.onPrimarySecondary : Theme.secondary
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 4 * k) {
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
                     IconChip(
                         systemName: systemImage,
                         side: Layout.pick(36, 52, k),
                         radius: Layout.pick(Theme.Radius.chipIcon, 18, k),
                         fill: isSelected ? Theme.onPrimaryChip : Theme.chip,
-                        ink: isSelected ? Theme.onPrimary : Theme.primary
+                        ink: isSelected ? Theme.onPrimary : Theme.primary,
+                        glyph: Layout.pick(18, 24, k)
                     )
                     Spacer(minLength: 0)
-                    HStack(alignment: .firstTextBaseline, spacing: 4 * k) {
-                        Text("\(count)").typeStyle(TypeScale.tileCount, color: ink)
-                        Text(unit).typeStyle(TypeScale.caption, color: sub)
+                    HStack(alignment: .firstTextBaseline, spacing: Layout.pick(4, 6, k)) {
+                        Text("\(count)")
+                            .typeStyle(TypeScale.tileCount, color: ink)
+                            .frame(height: Layout.pick(28, 44, k))
+                        Text(unit)
+                            .typeStyle(TypeScale.caption, color: sub)
+                            .frame(height: Layout.pick(18, 22, k))
                     }
                 }
                 Spacer(minLength: 0)
-                VStack(alignment: .leading, spacing: 6 * k) {
-                    HStack(spacing: 6 * k) {
-                        Text(title).typeStyle(TypeScale.cardTitle, color: ink)
-                        if isSelected { IconImage(systemName: Icon.check, size: 16) }
+                VStack(alignment: .leading, spacing: Layout.pick(6, 8, k)) {
+                    HStack(spacing: Layout.pick(6, 8, k)) {
+                        Text(title)
+                            .typeStyle(TypeScale.tileTitle, color: ink)
+                            .frame(height: Layout.pick(22, 32, k))
+                        if isSelected { IconImage(systemName: Icon.check, size: 16, padSize: 20) }
                     }
-                    switch detail {
-                    case .none: EmptyView()
-                    case .text(let text): Text(text).typeStyle(TypeScale.caption, color: sub)
-                    case .genderPills:
-                        HStack(spacing: 5 * k) {
-                            ForEach(Gender.allCases, id: \.self) { GenderPill($0) }
-                        }
-                        .accessibilityHidden(true)
-                    }
+                    // A fixed line box whatever the detail is, so every tile's
+                    // title lands on the same line (boards: 24 / 30).
+                    detailLine(sub: sub)
+                        .frame(height: Layout.pick(24, 30, k), alignment: .leading)
                 }
             }
             .foregroundStyle(ink)
             .padding(.horizontal, Layout.pick(16, 24, k))
             .padding(.vertical, Layout.pick(12, 24, k))
-            .frame(maxWidth: .infinity, minHeight: Layout.pick(118, 188, k), alignment: .leading)
+            // Exactly the board's height: 118 on iPhone, 188 on iPad.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: Layout.pick(118, 188, k), alignment: .top)
             .background(isSelected ? Theme.primary : Theme.surface, in: shape)
             .overlay { shape.strokeBorder(isSelected ? Theme.primary : Theme.border, lineWidth: 1) }
             .contentShape(shape)
@@ -91,6 +95,18 @@ struct ModeTile: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title), \(count) \(unit)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder private func detailLine(sub: Color) -> some View {
+        switch detail {
+        case .none: Color.clear.frame(height: 0)
+        case .text(let text): Text(text).typeStyle(TypeScale.caption, color: sub)
+        case .genderPills:
+            HStack(spacing: Layout.pick(5, 8, k)) {
+                ForEach(Gender.allCases, id: \.self) { GenderPill($0) }
+            }
+            .accessibilityHidden(true)
+        }
     }
 }
 
@@ -142,7 +158,7 @@ struct StarCalendar: View {
     }
 
     @ViewBuilder private func star(_ day: Day) -> some View {
-        let side = 22 * k
+        let side = Layout.pick(22, 30, k)
         let width = (day.isToday ? 2.4 : 1.6) * side / 24
         if day.studied {
             StarShape()
@@ -186,11 +202,11 @@ struct ProgressRail: View {
     private var position: Int { min(completed + (inProgress ? 1 : 0), total) }
 
     var body: some View {
-        HStack(spacing: 14 * k) {
+        HStack(spacing: Layout.pick(14, 18, k)) {
             Group {
                 if total > Self.segmentLimit { continuous } else { segments }
             }
-            .frame(height: 8 * k)
+            .frame(height: Layout.pick(8, 10, k))
             Text("\(position) / \(total)")
                 .typeStyle(TypeScale.railLabel, color: Theme.secondary)
                 .fixedSize()
@@ -201,7 +217,7 @@ struct ProgressRail: View {
     }
 
     private var segments: some View {
-        HStack(spacing: 6 * k) {
+        HStack(spacing: Layout.pick(6, 8, k)) {
             ForEach(0..<max(total, 1), id: \.self) { index in
                 Capsule().fill(color(for: index))
             }
@@ -242,9 +258,11 @@ struct Chip: View {
     }
 
     enum Size {
-        /// 14pt, 6 x 14 padding.
+        /// The Home status chip: 14pt, 5 x 14 padding (iPad 17pt, 6 x 18).
         case regular
-        /// 13pt, 4 x 12 padding ("article missing").
+        /// The card-type chip on Review ("Noun"): 14pt, 6 x 14 (iPad 17pt, 8 x 18).
+        case card
+        /// 13pt, 4 x 12 padding, "article missing" (iPad 15pt, 5 x 14).
         case small
     }
 
@@ -261,13 +279,27 @@ struct Chip: View {
 
     var body: some View {
         Text(text)
-            .typeStyle(size == .regular ? TypeScale.chip : TypeScale.tag, color: foreground)
+            .typeStyle(size == .small ? TypeScale.tag : TypeScale.chip, color: foreground)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, (size == .regular ? 14 : 12) * k)
-            .padding(.vertical, (size == .regular ? 6 : 4) * k)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
             .background(background, in: Capsule())
             .overlay { if style == .outlined { Capsule().strokeBorder(Theme.border, lineWidth: 1) } }
+    }
+
+    private var horizontalPadding: CGFloat {
+        switch size {
+        case .regular, .card: Layout.pick(14, 18, k)
+        case .small: Layout.pick(12, 14, k)
+        }
+    }
+    private var verticalPadding: CGFloat {
+        switch size {
+        case .regular: Layout.pick(5, 6, k)
+        case .card: Layout.pick(6, 8, k)
+        case .small: Layout.pick(4, 5, k)
+        }
     }
 
     private var foreground: Color {
@@ -327,15 +359,15 @@ struct VerdictPill: View {
     }
 
     var body: some View {
-        HStack(spacing: 12 * k) {
-            HStack(spacing: 6 * k) {
-                IconImage(systemName: isCorrect ? Icon.check : Icon.cross, size: 15, weight: .heavy)
+        HStack(spacing: Layout.pick(12, 14, k)) {
+            HStack(spacing: Layout.pick(6, 8, k)) {
+                IconImage(systemName: isCorrect ? Icon.check : Icon.cross, size: 15, padSize: 19, weight: .heavy)
                 Text(isCorrect ? "Correct" : "Incorrect")
             }
             .typeStyle(TypeScale.label, color: isCorrect ? Theme.primary : Theme.wrongText)
-            .padding(.leading, 10 * k)
-            .padding(.trailing, 14 * k)
-            .padding(.vertical, 6 * k)
+            .padding(.leading, Layout.pick(10, 14, k))
+            .padding(.trailing, Layout.pick(14, 18, k))
+            .padding(.vertical, Layout.pick(6, 8, k))
             .background(isCorrect ? Theme.chip : Theme.wrongBg, in: Capsule())
             if let detail {
                 Text(detail).typeStyle(TypeScale.secondary, color: Theme.secondary)
@@ -355,8 +387,8 @@ struct LevelTag: View {
     var body: some View {
         Text(level.rawValue)
             .typeStyle(TypeScale.tag, color: level.text)
-            .padding(.horizontal, 10 * k)
-            .padding(.vertical, 3 * k)
+            .padding(.horizontal, Layout.pick(10, 12, k))
+            .padding(.vertical, Layout.pick(3, 4, k))
             .background(level.bg, in: Capsule())
             .accessibilityLabel("Level \(level.rawValue)")
     }
@@ -392,14 +424,14 @@ struct ValueStepper: View {
     }
 
     var body: some View {
-        HStack(spacing: 12 * k) {
+        HStack(spacing: Layout.pick(12, 16, k)) {
             button(Icon.minus, label: decrementLabel, enabled: value - step >= range.lowerBound) {
                 value = max(value - step, range.lowerBound)
             }
             Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 8 * k) {
+            HStack(alignment: .firstTextBaseline, spacing: Layout.pick(8, 10, k)) {
                 Text("\(value)").typeStyle(TypeScale.stepperValue, color: Theme.ink)
-                Text(unit).typeStyle(TypeStyle(18, .bold), color: Theme.secondary)
+                Text(unit).typeStyle(TypeStyle(18, .bold, pad: 22), color: Theme.secondary)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Daily study time")
@@ -413,10 +445,10 @@ struct ValueStepper: View {
 
     private func button(_ icon: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            IconImage(systemName: icon, size: 24)
+            IconImage(systemName: icon, size: 24, padSize: 30)
                 .foregroundStyle(Theme.primary)
-                .frame(width: 56 * k, height: 56 * k)
-                .background(Theme.chip, in: RoundedRectangle(cornerRadius: Theme.Radius.button * k))
+                .frame(width: Layout.pick(56, 72, k), height: Layout.pick(56, 72, k))
+                .background(Theme.chip, in: RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.button, k)))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
