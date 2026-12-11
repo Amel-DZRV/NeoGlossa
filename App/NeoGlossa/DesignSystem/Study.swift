@@ -262,6 +262,8 @@ struct Chip: View {
     var body: some View {
         Text(text)
             .typeStyle(size == .regular ? TypeScale.chip : TypeScale.tag, color: foreground)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, (size == .regular ? 14 : 12) * k)
             .padding(.vertical, (size == .regular ? 6 : 4) * k)
             .background(background, in: Capsule())
