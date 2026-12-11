@@ -8,6 +8,7 @@ struct NeoGlossaApp: App {
     let lexicon: Lexicon
 
     init() {
+        FontRegistry.register()
         do {
             container = try ModelContainer(
                 for: CardRecord.self, ReviewLogEntry.self, ErrorLogEntry.self, StudyMeta.self
@@ -27,6 +28,7 @@ struct NeoGlossaApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(lexicon: lexicon)
+                .layoutScaled()
                 .modelContainer(container)
                 .preferredColorScheme(.light)  // Forest & Cream is light only
         }

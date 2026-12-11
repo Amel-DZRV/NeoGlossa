@@ -12,10 +12,10 @@ struct PrimaryButton: View {
     var body: some View {
         Button(action: action) {
             HStack {
-                Text(title).font(TypeScale.action)
+                Text(title).typeStyle(TypeScale.buttonLabel)
                 Spacer()
                 if let trailing {
-                    Text(trailing).font(TypeScale.action).opacity(0.7)
+                    Text(trailing).typeStyle(TypeScale.buttonLabel).opacity(0.7)
                 }
             }
             .padding(.horizontal, Theme.Space.s)
@@ -46,8 +46,8 @@ struct RatingButton: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(TypeScale.action)
-                Text(interval).font(TypeScale.secondary).foregroundStyle(Theme.placeholder)
+                Text(title).typeStyle(TypeScale.buttonLabel)
+                Text(interval).typeStyle(TypeScale.secondary).foregroundStyle(Theme.placeholder)
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -132,9 +132,9 @@ struct StatBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(value).font(TypeScale.stat).foregroundStyle(Theme.ink)
+                Text(value).typeStyle(TypeScale.figure).foregroundStyle(Theme.ink)
                 if let suffix {
-                    Text(suffix).font(TypeScale.secondary).foregroundStyle(Theme.placeholder)
+                    Text(suffix).typeStyle(TypeScale.secondary).foregroundStyle(Theme.placeholder)
                 }
             }
             Text(caption).labelStyle(Theme.placeholder)

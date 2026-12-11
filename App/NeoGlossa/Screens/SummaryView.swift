@@ -19,10 +19,10 @@ struct SummaryView: View {
                 .padding(.bottom, Theme.Space.m)
 
             Text(headline)
-                .font(TypeScale.stat)
+                .typeStyle(TypeScale.figure)
                 .foregroundStyle(Theme.ink)
             Text(subline)
-                .font(TypeScale.secondary)
+                .typeStyle(TypeScale.secondary)
                 .foregroundStyle(Theme.secondary)
                 .padding(.top, 6)
 
@@ -34,14 +34,14 @@ struct SummaryView: View {
                             HStack(spacing: 6) {
                                 if let article = miss.article {
                                     GenderArticle(article: article, gender: Gender(article: article))
-                                        .font(TypeScale.exampleDE)
+                                        .typeStyle(TypeScale.example)
                                 }
                                 Text(miss.word)
-                                    .font(TypeScale.exampleDE)
+                                    .typeStyle(TypeScale.example)
                                     .foregroundStyle(Theme.ink)
                             }
                             Text(givenLine(miss))
-                                .font(TypeScale.secondary)
+                                .typeStyle(TypeScale.secondary)
                                 .foregroundStyle(Theme.placeholder)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -62,7 +62,7 @@ struct SummaryView: View {
                     copied = true
                 }
                 Button("Back to home", action: onDone)
-                    .font(TypeScale.action)
+                    .typeStyle(TypeScale.buttonLabel)
                     .foregroundStyle(Theme.secondary)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }

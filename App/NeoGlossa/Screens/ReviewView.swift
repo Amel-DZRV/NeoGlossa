@@ -90,11 +90,11 @@ struct ReviewView: View {
             // the same place every time.
             VStack(spacing: Theme.Space.xs) {
                 Text(lexeme.prompt(for: record.type))
-                    .font(TypeScale.prompt)
+                    .typeStyle(TypeScale.reviewPrompt)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.ink)
                 Text(hint(record.type))
-                    .font(TypeScale.secondary)
+                    .typeStyle(TypeScale.secondary)
                     .foregroundStyle(Theme.placeholder)
             }
             .frame(maxWidth: .infinity)
@@ -128,10 +128,10 @@ struct ReviewView: View {
             if !lexeme.exampleDE.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(lexeme.exampleDE)
-                        .font(TypeScale.exampleDE)
+                        .typeStyle(TypeScale.example)
                         .foregroundStyle(Theme.ink)
                     Text(lexeme.exampleEN)
-                        .font(TypeScale.secondary)
+                        .typeStyle(TypeScale.secondary)
                         .foregroundStyle(Theme.secondary)
                 }
             }
@@ -145,14 +145,14 @@ struct ReviewView: View {
 
         HStack(spacing: 8) {
             if parts.count == 2, let gender = Gender(article: parts[0]) {
-                GenderArticle(article: parts[0], gender: gender).font(TypeScale.answer)
-                Text(parts[1]).font(TypeScale.answer).answerTracking()
+                GenderArticle(article: parts[0], gender: gender).typeStyle(TypeScale.noun)
+                Text(parts[1]).typeStyle(TypeScale.noun)
             } else if parts.count == 2 {
                 // Verbs and prepositions carry no colour, by design.
-                GenderArticle(article: parts[0], gender: nil).font(TypeScale.answer)
-                Text(parts[1]).font(TypeScale.answer).answerTracking()
+                GenderArticle(article: parts[0], gender: nil).typeStyle(TypeScale.noun)
+                Text(parts[1]).typeStyle(TypeScale.noun)
             } else {
-                Text(answer).font(TypeScale.answer).answerTracking()
+                Text(answer).typeStyle(TypeScale.noun)
             }
         }
         .foregroundStyle(Theme.ink)
@@ -193,7 +193,7 @@ struct ReviewView: View {
         VStack(spacing: Theme.Space.xs) {
             HStack(spacing: 0) {
                 TextField("", text: $typed, prompt: placeholderText)
-                    .font(TypeScale.exampleDE)
+                    .typeStyle(TypeScale.example)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.go)
@@ -217,7 +217,7 @@ struct ReviewView: View {
             .overlay(Rectangle().stroke(Theme.border, lineWidth: 1))
 
             Text(micHint)
-                .font(TypeScale.secondary)
+                .typeStyle(TypeScale.secondary)
                 .foregroundStyle(Theme.placeholder)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -244,7 +244,7 @@ struct ReviewView: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: 6) {
                 Text("heard").labelStyle(Theme.placeholder)
-                Text(heard).font(TypeScale.secondary).foregroundStyle(Theme.ink)
+                Text(heard).typeStyle(TypeScale.secondary).foregroundStyle(Theme.ink)
                 Text("article missing").labelStyle(Theme.placeholder)
             }
 
@@ -257,7 +257,7 @@ struct ReviewView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(gender.rawValue)
-                                .font(TypeScale.action)
+                                .typeStyle(TypeScale.buttonLabel)
                                 .foregroundStyle(gender.text)
                             Text(String(gender.label.prefix(4)))
                                 .labelStyle(Theme.placeholder)
@@ -290,7 +290,7 @@ struct ReviewView: View {
         if let text = explainer.text {
             VStack(alignment: .leading, spacing: 4) {
                 Text("generated · may be wrong").labelStyle(Theme.placeholder)
-                Text(text).font(TypeScale.secondary).foregroundStyle(Theme.secondary)
+                Text(text).typeStyle(TypeScale.secondary).foregroundStyle(Theme.secondary)
             }
         } else if explainer.isWorking {
             Text("Thinking…").labelStyle(Theme.placeholder)
@@ -298,7 +298,7 @@ struct ReviewView: View {
             Button("Why?") {
                 Task { await explainer.explain(lexeme: lexeme, question: "Why is it this form?") }
             }
-            .font(TypeScale.secondary)
+            .typeStyle(TypeScale.secondary)
             .foregroundStyle(Theme.placeholder)
         }
     }
