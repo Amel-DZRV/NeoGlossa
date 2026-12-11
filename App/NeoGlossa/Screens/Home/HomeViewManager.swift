@@ -15,6 +15,8 @@ final class HomeViewManager {
 
     private let store: StudyStore
     private let navigation: Navigation
+    /// The picked mode. Held here so a re-built model keeps it.
+    private var selectedMode: StudyMode = .mixed
 
     init(store: StudyStore, navigation: Navigation) {
         self.store = store
@@ -33,13 +35,15 @@ final class HomeViewManager {
             streak: stats.streak, isFirstRun: stats.isFirstRun,
             modes: StudyMode.allCases.map { mode in
                 .init(mode: mode, due: counts[mode]?.due ?? 0, new: counts[mode]?.new ?? 0)
-            }
+            },
+            selectedMode: selectedMode
         )
     }
 
     var actions: HomeActions {
         HomeActions(
             start: navigation.start,
+            selectMode: { [weak self] in self?.selectedMode = $0 },
             openSettings: navigation.openSettings,
             openGrammar: navigation.openGrammar
         )

@@ -21,6 +21,9 @@ struct HomeModel: Equatable {
     /// Per mode: reviews due and new cards that would be introduced today.
     var modes: [ModeFigures] = []
 
+    /// The mode Start will study. Single-select; Mixed until the user picks.
+    var selectedMode: StudyMode = .mixed
+
     struct ModeFigures: Equatable {
         var mode: StudyMode
         var due: Int
@@ -28,9 +31,30 @@ struct HomeModel: Equatable {
     }
 }
 
+extension HomeModel {
+    /// "8 day streak".
+    var streakText: String { "\(streak) day streak" }
+
+    /// The unit beside a tile's count.
+    var tileUnit: String { "due" }
+
+    /// The pill beside "Study"; none on an ordinary day.
+    var studyChip: String? { nil }
+
+    /// The Start button's label.
+    var startTitle: String { "Start" }
+
+    /// VoiceOver text for the star calendar, which is one image to it.
+    var calendarLabel: String {
+        let days = studiedDays.count
+        return "\(monthName): \(days) \(days == 1 ? "day" : "days") studied, today not started yet"
+    }
+}
+
 /// What the Home screen can ask for.
 struct HomeActions {
     var start: () -> Void = {}
+    var selectMode: (StudyMode) -> Void = { _ in }
     var openSettings: () -> Void = {}
     var openGrammar: () -> Void = {}
 
