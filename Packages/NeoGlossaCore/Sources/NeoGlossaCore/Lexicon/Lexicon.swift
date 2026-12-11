@@ -107,7 +107,7 @@ public final class Lexicon: @unchecked Sendable {
             Self.selectClause + """
             \nWHERE l.pos = 'noun'
                OR (l.pos = 'verb' AND v.isIrregular = 1)
-               OR (l.pos = 'preposition' AND p.governedCase IN ('akkusativ', 'dativ', 'wechsel'))
+               OR (l.pos = 'preposition' AND lower(p.governedCase) IN ('akkusativ', 'dativ', 'wechsel'))
             ORDER BY CASE l.cefr WHEN 'A1' THEN 0 ELSE 1 END, l.id
             """
         )
