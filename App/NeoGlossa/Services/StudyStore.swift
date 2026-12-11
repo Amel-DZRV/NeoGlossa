@@ -86,6 +86,41 @@ final class StudyStore {
 
     var streak: Int { meta().streak(calendar: calendar) }
 
+    /// Everything Home shows besides the per-mode counts: level progress,
+    /// the month calendar, the streak and whether this is the first run.
+    func homeStats(now: Date = Date()) -> HomeStats {
+        let days = meta().studiedDays
+        let levels = DeckProgress.levels(catalogue: catalogue, cards: allRecords().map { $0.asCard() })
+        let empty = LevelProgress(learned: 0, total: 0)
+        return HomeStats(
+            a1: levels["A1"] ?? empty,
+            a2: levels["A2"] ?? empty,
+            month: StudyCalendar.month(studiedDays: days, now: now, calendar: calendar),
+            streak: StudyCalendar.streak(studiedDays: days, now: now, calendar: calendar),
+            isFirstRun: ((try? context.fetchCount(FetchDescriptor<ReviewLogEntry>())) ?? 0) == 0
+        )
+    }
+
+    /// The widget's figures. Handing them to the widget is not done here.
+    func widgetSnapshot(now: Date = Date()) -> WidgetSnapshot {
+        let days = meta().studiedDays
+        let counts = dayPlan(mode: .mixed, records: allRecords(), now: now).counts
+        let inDeck = allRecords().filter { lexemesById[$0.lexemeId] != nil }
+        let today = calendar.startOfDay(for: now)
+        return WidgetSnapshot(
+            streakDays: StudyCalendar.streak(studiedDays: days, now: now, calendar: calendar),
+            todayDone: days.contains { calendar.startOfDay(for: $0) == today },
+            dueToday: counts.due + counts.new,
+            dueTomorrow: WidgetSnapshot.dueTomorrow(
+                cards: inDeck.map { $0.asCard() }, now: now, calendar: calendar
+            ),
+            studiedWeekdays: StudyCalendar.studiedWeekdays(
+                studiedDays: days, now: now, calendar: calendar
+            ),
+            generatedAt: now
+        )
+    }
+
     private func meta() -> StudyMeta {
         if let existing = try? context.fetch(FetchDescriptor<StudyMeta>()).first {
             return existing
