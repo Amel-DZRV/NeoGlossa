@@ -1,34 +1,29 @@
 import SwiftUI
-import SwiftData
-import UIKit
-import NeoGlossaCore
 
-/// Only the misses. Not a summary of everything.
+/// Only the misses. Not a summary of everything. Placeholder styling: the
+/// summary track rewrites this to the design.
 struct SummaryView: View {
-    @Environment(\.modelContext) private var context
-    let store: StudyStore
-    let onDone: () -> Void
+    let model: SummaryModel
+    var actions: SummaryActions = .none
 
     @State private var copied = false
-
-    private var misses: [StudyStore.Miss] { store.uniqueMisses }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Session ended").labelStyle(Theme.placeholder)
                 .padding(.bottom, Theme.Space.m)
 
-            Text(headline)
+            Text(model.headline)
                 .typeStyle(TypeScale.figure)
                 .foregroundStyle(Theme.ink)
-            Text(subline)
+            Text(model.subline)
                 .typeStyle(TypeScale.secondary)
                 .foregroundStyle(Theme.secondary)
                 .padding(.top, 6)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(misses) { miss in
+                    ForEach(model.misses) { miss in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(miss.prompt).labelStyle(Theme.placeholder)
                             HStack(spacing: 6) {
@@ -39,7 +34,7 @@ struct SummaryView: View {
                                     .typeStyle(TypeScale.example)
                                     .foregroundStyle(Theme.ink)
                             }
-                            Text(givenLine(miss))
+                            Text(miss.givenLine)
                                 .typeStyle(TypeScale.secondary)
                                 .foregroundStyle(Theme.placeholder)
                         }
@@ -56,40 +51,19 @@ struct SummaryView: View {
                     copied ? "Copied" : "Copy list",
                     kind: .outlined,
                     leadingIcon: Icon.copy,
-                    isEnabled: !misses.isEmpty
+                    isEnabled: !model.misses.isEmpty
                 ) {
-                    UIPasteboard.general.string = ErrorLogExport.markdown(for: misses)
+                    actions.copyList()
                     copied = true
                 }
-                Button("Back to home", action: onDone)
+                Button("Back to home", action: actions.backToHome)
                     .typeStyle(TypeScale.buttonLabel)
                     .foregroundStyle(Theme.secondary)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
         }
-        .padding(.horizontal, Theme.Space.gutter)
-        .padding(.top, Theme.Space.safeTop)
-        .padding(.bottom, Theme.Space.safeBottom)
-    }
-
-    private var headline: String {
-        if store.cardsSeen == 0 { return "Nothing due" }
-        return misses.isEmpty
-            ? "Nothing missed"
-            : "\(misses.count) word\(misses.count == 1 ? "" : "s") missed"
-    }
-
-    private var subline: String {
-        if store.cardsSeen == 0 {
-            return "No cards are due today, and the daily budget is already spent."
-        }
-        return misses.isEmpty
-            ? "All \(store.cardsSeen) answered on the first try."
-            : "Only the misses are listed. \(store.cardsSeen) cards seen."
-    }
-
-    private func givenLine(_ miss: StudyStore.Miss) -> String {
-        let base = "you said “\(miss.given)”"
-        return miss.correctedLater ? base + " · second pass correct" : base
+        .pageFrame(column: true)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.bg.ignoresSafeArea())
     }
 }

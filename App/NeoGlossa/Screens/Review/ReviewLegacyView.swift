@@ -1,7 +1,7 @@
 import SwiftUI
 import NeoGlossaCore
 
-struct ReviewView: View {
+struct ReviewLegacyView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let store: StudyStore
     let onFinished: () -> Void
