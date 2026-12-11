@@ -13,7 +13,7 @@ struct SeededGenerator: RandomNumberGenerator {
     }
 }
 
-/// A weekday, so tests are never accidentally shifted by WeekdayShift.
+/// A fixed Monday, so date arithmetic in tests is easy to read.
 let monday: Date = {
     var components = DateComponents()
     components.year = 2026

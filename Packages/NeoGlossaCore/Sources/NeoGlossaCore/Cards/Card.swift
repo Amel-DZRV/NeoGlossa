@@ -91,10 +91,7 @@ public enum CardFactory {
 
         if hasGloss {
             var recognition = Card(lexemeId: lexemeId, type: .nounRecognition)
-            recognition.scheduler.due = WeekdayShift.shift(
-                calendar.date(byAdding: .day, value: 1, to: day) ?? day,
-                calendar: calendar
-            )
+            recognition.scheduler.due = calendar.date(byAdding: .day, value: 1, to: day) ?? day
             cards.append(recognition)
         }
 

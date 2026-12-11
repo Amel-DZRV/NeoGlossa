@@ -123,9 +123,7 @@ final class StudyStore {
         // Anything that could not be separated waits until tomorrow.
         for deferred in result.deferred {
             if let record = byKey["\(deferred.lexemeId)-\(deferred.type.rawValue)"] {
-                record.due = WeekdayShift.shift(
-                    calendar.date(byAdding: .day, value: 1, to: now) ?? now, calendar: calendar
-                )
+                record.due = calendar.date(byAdding: .day, value: 1, to: now) ?? now
             }
         }
 
@@ -207,9 +205,7 @@ final class StudyStore {
     ) -> Bool {
         guard let record = currentRecord, let lexeme = currentLexeme else { return true }
 
-        var next = fsrs.review(record.scheduler, rating: rating, now: now)
-        next = WeekdayShift.apply(to: next, calendar: calendar)
-        record.apply(next)
+        record.apply(fsrs.review(record.scheduler, rating: rating, now: now))
 
         context.insert(ReviewLogEntry(
             lexemeId: record.lexemeId, type: record.type, reviewedAt: now,

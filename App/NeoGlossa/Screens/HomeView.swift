@@ -20,7 +20,7 @@ struct HomeView: View {
                     caption: "words learned"
                 )
                 StatBlock(value: "\(store.dueTodayCount)", caption: "due today")
-                StatBlock(value: "\(store.streak)", caption: "weekdays")
+                StatBlock(value: "\(store.streak)", caption: "days")
             }
 
             Spacer()
