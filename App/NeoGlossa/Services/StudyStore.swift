@@ -5,14 +5,11 @@ import NeoGlossaCore
 
 /// Everything the app does with the scheduler, in one place.
 ///
-/// Constants that a settings screen would have exposed live here. Changing
-/// one is a one-line edit and a rebuild, which for a personal build is
-/// faster than building a screen.
+/// The one user setting, daily study minutes, is persisted in `StudyMeta`.
 @Observable
 @MainActor
 final class StudyStore {
 
-    static let targetDailyMinutes: Double = 45
     static let targetRetention: Double = 0.9
 
     private let context: ModelContext
@@ -51,6 +48,45 @@ final class StudyStore {
 
     func lexeme(_ id: Int) -> Lexeme? { lexemesById[id] }
 
+    // MARK: - Settings
+
+    /// Daily study minutes, 10...120 in steps of 5. Setting snaps and clamps.
+    var dailyMinutes: Int {
+        get { StudySettings.clamp(minutes: meta().dailyMinutes) }
+        set {
+            meta().dailyMinutes = StudySettings.clamp(minutes: newValue)
+            try? context.save()
+        }
+    }
+
+    /// Words introduced per day, derived from `dailyMinutes`.
+    var newWordsPerDay: Int { StudySettings.newWordsPerDay(minutes: dailyMinutes) }
+
+    // MARK: - Why?
+
+    /// Built once from the lexicon's nouns; the rule table itself is fixed.
+    @ObservationIgnored private var cachedExplainer: GenderExplainer?
+
+    private var genderExplainer: GenderExplainer {
+        if let cachedExplainer { return cachedExplainer }
+        let built = GenderExplainer(
+            nouns: catalogue.compactMap { lexeme in
+                lexeme.pos == "noun" ? lexeme.gender.map { (word: lexeme.word, gender: $0) } : nil
+            }
+        )
+        cachedExplainer = built
+        return built
+    }
+
+    /// The rule behind a noun's article, with example and exception chips,
+    /// or nil when no rule applies (the screen then hides the Why? chip).
+    /// Always from the rule table, never from a language model.
+    func explanation(for lexemeId: Int) -> GenderExplanation? {
+        guard let lexeme = lexemesById[lexemeId], lexeme.pos == "noun",
+              let gender = lexeme.gender else { return nil }
+        return genderExplainer.explanation(word: lexeme.word, gender: gender)
+    }
+
     // MARK: - Home screen figures
 
     var learnedCount: Int {
@@ -75,6 +111,41 @@ final class StudyStore {
 
     var streak: Int { meta().streak(calendar: calendar) }
 
+    /// Everything Home shows besides the per-mode counts: level progress,
+    /// the month calendar, the streak and whether this is the first run.
+    func homeStats(now: Date = Date()) -> HomeStats {
+        let days = meta().studiedDays
+        let levels = DeckProgress.levels(catalogue: catalogue, cards: allRecords().map { $0.asCard() })
+        let empty = LevelProgress(learned: 0, total: 0)
+        return HomeStats(
+            a1: levels["A1"] ?? empty,
+            a2: levels["A2"] ?? empty,
+            month: StudyCalendar.month(studiedDays: days, now: now, calendar: calendar),
+            streak: StudyCalendar.streak(studiedDays: days, now: now, calendar: calendar),
+            isFirstRun: ((try? context.fetchCount(FetchDescriptor<ReviewLogEntry>())) ?? 0) == 0
+        )
+    }
+
+    /// The widget's figures. Handing them to the widget is not done here.
+    func widgetSnapshot(now: Date = Date()) -> WidgetSnapshot {
+        let days = meta().studiedDays
+        let counts = dayPlan(mode: .mixed, records: allRecords(), now: now).counts
+        let inDeck = allRecords().filter { lexemesById[$0.lexemeId] != nil }
+        let today = calendar.startOfDay(for: now)
+        return WidgetSnapshot(
+            streakDays: StudyCalendar.streak(studiedDays: days, now: now, calendar: calendar),
+            todayDone: days.contains { calendar.startOfDay(for: $0) == today },
+            dueToday: counts.due + counts.new,
+            dueTomorrow: WidgetSnapshot.dueTomorrow(
+                cards: inDeck.map { $0.asCard() }, now: now, calendar: calendar
+            ),
+            studiedWeekdays: StudyCalendar.studiedWeekdays(
+                studiedDays: days, now: now, calendar: calendar
+            ),
+            generatedAt: now
+        )
+    }
+
     private func meta() -> StudyMeta {
         if let existing = try? context.fetch(FetchDescriptor<StudyMeta>()).first {
             return existing
@@ -86,94 +157,120 @@ final class StudyStore {
 
     // MARK: - Session
 
-    /// Build today's session: unlock what has matured, introduce what fits,
-    /// then order it.
-    func startSession(now: Date = Date()) {
+    /// The mode of the session in progress (or the last one).
+    private(set) var sessionMode: StudyMode = .mixed
+    /// True when the session was built by pulling work forward.
+    private(set) var isStudyAhead = false
+
+    private let planner = DayPlanner()
+
+    private func allRecords() -> [CardRecord] {
+        (try? context.fetch(FetchDescriptor<CardRecord>())) ?? []
+    }
+
+    /// Words introduced earlier today, for the daily cap.
+    private func introducedToday(now: Date) -> Int {
+        let current = meta()
+        return calendar.isDate(current.newWordsDay, inSameDayAs: now) ? current.newWordsToday : 0
+    }
+
+    private func dayPlan(
+        mode: StudyMode, records: [CardRecord], now: Date
+    ) -> DayPlanner.Result {
+        planner.plan(
+            mode: mode, catalogue: catalogue, cards: records.map { $0.asCard() },
+            introducedToday: introducedToday(now: now),
+            throttle: NewCardThrottle(targetMinutes: Double(dailyMinutes)),
+            averageSecondsPerCard: rollingAverageSeconds(now: now),
+            now: now, calendar: calendar
+        )
+    }
+
+    /// What a session in `mode` would hold, without starting it.
+    func sessionPlan(for mode: StudyMode = .mixed, now: Date = Date()) -> SessionPlan {
+        dayPlan(mode: mode, records: allRecords(), now: now).plan
+    }
+
+    /// Due and new counts for every mode, for Home. A mode with nothing due
+    /// and nothing new reports zeros here even though Start would study
+    /// ahead; use `sessionPlan` for what Start will do.
+    func modeCounts(now: Date = Date()) -> [StudyMode: ModeCounts] {
+        let records = allRecords()
+        return Dictionary(uniqueKeysWithValues: StudyMode.allCases.map { mode in
+            (mode, dayPlan(mode: mode, records: records, now: now).counts)
+        })
+    }
+
+    /// Build a session in `mode`: unlock what has matured, introduce what
+    /// fits, then order it. With nothing due and nothing new in the mode, it
+    /// studies ahead instead.
+    func startSession(mode: StudyMode = .mixed, now: Date = Date()) {
         misses = []
         position = 0
+        sessionMode = mode
 
-        var all = (try? context.fetch(FetchDescriptor<CardRecord>())) ?? []
-        unlockMaturedPlurals(in: all)
+        let records = allRecords()
+        let result = dayPlan(mode: mode, records: records, now: now)
+        isStudyAhead = result.plan.isStudyAhead
 
-        let introduced = Set(all.map(\.lexemeId))
-        let endOfDay = calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: now)!)
-        let dueRecords = all.filter { $0.availability == .active && $0.due < endOfDay }
-
-        let newRecords = makeNewCards(
-            dueReviewCount: dueRecords.count, alreadyIntroduced: introduced, now: now
-        )
-        all.append(contentsOf: newRecords)
-
-        // Only the cards actually due today enter the queue. A new noun's
-        // recognition sibling is deliberately seeded a day out, so passing
-        // every freshly created card here would put both halves of the pair
-        // in the same session and defeat the introduction-day rule.
-        let newToday = newRecords.filter { $0.availability == .active && $0.due < endOfDay }
-
-        let result = queueBuilder.build(
-            due: dueRecords.map { $0.asCard() },
-            new: newToday.map { $0.asCard() }
-        )
-
-        // Map the ordered cards back onto their records.
         var byKey: [String: CardRecord] = [:]
-        for record in all { byKey["\(record.lexemeId)-\(record.typeRaw)"] = record }
-        queue = result.queue.compactMap { byKey["\($0.lexemeId)-\($0.type.rawValue)"] }
+        for record in records { byKey[DayPlanner.key(record.asCard())] = record }
 
-        // Anything that could not be separated waits until tomorrow.
-        for deferred in result.deferred {
-            if let record = byKey["\(deferred.lexemeId)-\(deferred.type.rawValue)"] {
-                record.due = WeekdayShift.shift(
-                    calendar.date(byAdding: .day, value: 1, to: now) ?? now, calendar: calendar
-                )
+        for record in records where record.type == .nounPlural
+            && result.unlockedPluralKeys.contains(DayPlanner.key(record.asCard())) {
+            record.availability = .active
+        }
+
+        for card in result.created {
+            let record = CardRecord(
+                lexemeId: card.lexemeId, type: card.type,
+                availability: card.availability, scheduler: card.scheduler
+            )
+            context.insert(record)
+            byKey[DayPlanner.key(card)] = record
+        }
+        if result.introducedWordCount > 0 {
+            let current = meta()
+            current.newWordsToday = introducedToday(now: now) + result.introducedWordCount
+            current.newWordsDay = calendar.startOfDay(for: now)
+        }
+
+        // Only cards actually due today (or pulled ahead) enter the queue. A
+        // new noun's recognition sibling is deliberately seeded a day out, so
+        // passing every freshly created card here would put both halves of
+        // the pair in the same session and defeat the introduction-day rule.
+        let inputs = result.queueInputs
+        let built = queueBuilder.build(due: inputs.due, new: inputs.new)
+        queue = built.queue.compactMap { byKey[DayPlanner.key($0)] }
+
+        // Anything that could not be separated waits until tomorrow, but a
+        // card pulled ahead that is already later than that stays put.
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now
+        for deferred in built.deferred {
+            if let record = byKey[DayPlanner.key(deferred)] {
+                record.due = max(record.due, tomorrow)
             }
         }
 
         try? context.save()
     }
 
-    private func unlockMaturedPlurals(in records: [CardRecord]) {
-        var cards = records.map { $0.asCard() }
-        guard CardFactory.unlockMaturedPlurals(in: &cards) > 0 else { return }
-        let unlocked = Set(
-            cards.filter { $0.type == .nounPlural && $0.availability == .active }.map(\.lexemeId)
-        )
-        for record in records
-        where record.type == .nounPlural && unlocked.contains(record.lexemeId) {
-            record.availability = .active
-        }
+    /// Stop early. Every answer was saved as it was given, so there is
+    /// nothing to write back: the queue is cut to what was seen and the
+    /// caller shows the summary.
+    func endSession() {
+        queue = Array(queue.prefix(position))
+        try? context.save()
     }
 
-    private func makeNewCards(
-        dueReviewCount: Int, alreadyIntroduced: Set<Int>, now: Date
-    ) -> [CardRecord] {
-        let throttle = NewCardThrottle(targetMinutes: Self.targetDailyMinutes)
-        let count = throttle.newCardCount(
-            dueReviewCount: dueReviewCount,
-            averageSecondsPerCard: rollingAverageSeconds(),
-            weeksSinceStart: NewCardThrottle.weeksSinceStart(from: meta().startedOn, to: now)
-        )
-        let cards = introducer.introduce(
-            from: catalogue, alreadyIntroduced: alreadyIntroduced,
-            count: count, on: now, calendar: calendar
-        )
-        return cards.map { card in
-            let record = CardRecord(
-                lexemeId: card.lexemeId, type: card.type,
-                availability: card.availability, scheduler: card.scheduler
-            )
-            context.insert(record)
-            return record
-        }
-    }
-
-    private func rollingAverageSeconds() -> Double {
-        let cutoff = calendar.date(byAdding: .day, value: -14, to: Date()) ?? Date()
+    private func rollingAverageSeconds(now: Date) -> Double? {
+        let cutoff = calendar.date(byAdding: .day, value: -14, to: now) ?? now
         let recent = (try? context.fetch(
             FetchDescriptor<ReviewLogEntry>(
                 predicate: #Predicate { $0.reviewedAt > cutoff }
             )
         )) ?? []
+        guard !recent.isEmpty else { return nil }
         return NewCardThrottle.rollingAverageSeconds(recent.map(\.elapsedSeconds))
     }
 
@@ -189,10 +286,27 @@ final class StudyStore {
 
     func grade(_ given: String) -> GradeResult? {
         guard let record = currentRecord, let lexeme = currentLexeme else { return nil }
+        if record.type == .prepCase {
+            // The cards are answered by tapping; this path only keeps a typed
+            // answer working by matching it against the case labels. Text
+            // that names no case falls through and is graded wrong.
+            let tapped = PrepCase.allCases.first {
+                $0.label.lowercased() == given.lowercased() || $0.governedCase == given.lowercased()
+            }
+            if let tapped { return gradePrepCase(tapped) }
+        }
         let expected = lexeme.expectedAnswers(for: record.type)
         return record.type == .nounRecognition
             ? grader.gradeEnglish(given: given, expected: expected)
             : grader.gradeGerman(given: given, expected: expected)
+    }
+
+    /// Grade a preposition card by the case the user tapped. Nil when the
+    /// current card is not a preposition card.
+    func gradePrepCase(_ tapped: PrepCase) -> GradeResult? {
+        guard let record = currentRecord, record.type == .prepCase,
+              let lexeme = currentLexeme else { return nil }
+        return grader.gradePrepCase(tapped: tapped, governedCase: lexeme.governedCase)
     }
 
     func intervalPreviews() -> [Rating: Double] {
@@ -207,9 +321,7 @@ final class StudyStore {
     ) -> Bool {
         guard let record = currentRecord, let lexeme = currentLexeme else { return true }
 
-        var next = fsrs.review(record.scheduler, rating: rating, now: now)
-        next = WeekdayShift.apply(to: next, calendar: calendar)
-        record.apply(next)
+        record.apply(fsrs.review(record.scheduler, rating: rating, now: now))
 
         context.insert(ReviewLogEntry(
             lexemeId: record.lexemeId, type: record.type, reviewedAt: now,

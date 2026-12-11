@@ -42,7 +42,7 @@ public struct Lexeme: Identifiable, Sendable, Equatable {
                 [auxiliary == "haben" ? "hat \(partizipII)" : "ist \(partizipII)"]
             } else { [] }
         case .prepCase:
-            governedCase.map { [$0, "+ \($0)"] } ?? []
+            PrepCase(governedCase: governedCase).map { [$0.label] } ?? []
         }
     }
 
@@ -97,6 +97,9 @@ public final class Lexicon: @unchecked Sendable {
 
     /// Every lexeme that can produce at least one card, ordered A1 before A2.
     ///
+    /// The two genitive prepositions are left out: the card answers are
+    /// Akkusativ, Dativ and Two-way, so a genitive card could not be answered.
+    ///
     /// The level order is a hard gate, not a setting: A1 finishes entirely
     /// before any A2 word is introduced.
     public func allCardBearing() throws -> [Lexeme] {
@@ -104,7 +107,7 @@ public final class Lexicon: @unchecked Sendable {
             Self.selectClause + """
             \nWHERE l.pos = 'noun'
                OR (l.pos = 'verb' AND v.isIrregular = 1)
-               OR l.pos = 'preposition'
+               OR (l.pos = 'preposition' AND p.governedCase IN ('akkusativ', 'dativ', 'wechsel'))
             ORDER BY CASE l.cefr WHEN 'A1' THEN 0 ELSE 1 END, l.id
             """
         )

@@ -56,38 +56,27 @@ final class ErrorLogEntry {
     }
 }
 
-/// Single-row bookkeeping: when studying started, and which weekdays were
+/// Single-row bookkeeping: when studying started, and which days were
 /// studied, for the streak.
 @Model
 final class StudyMeta {
     var startedOn: Date = Date()
     var studiedDays: [Date] = []
+    /// Daily study minutes, the one user setting. Stored raw; read through
+    /// `StudySettings.clamp` so a bad value can never reach the throttle.
+    var dailyMinutes: Int = StudySettings.defaultMinutes
+    /// The day `newWordsToday` belongs to, so the daily new-word cap holds
+    /// across several sessions on one day and resets by itself on the next.
+    var newWordsDay: Date = Date.distantPast
+    var newWordsToday: Int = 0
 
     init(startedOn: Date = Date()) {
         self.startedOn = startedOn
     }
 
-    /// Weekday-aware streak: a skipped weekend does not break it.
+    /// Consecutive studied calendar days, weekends included.
     func streak(calendar: Calendar = .current, now: Date = Date()) -> Int {
-        let days = Set(studiedDays.map { calendar.startOfDay(for: $0) })
-        guard !days.isEmpty else { return 0 }
-
-        var count = 0
-        var cursor = calendar.startOfDay(for: now)
-        // Today not yet studied is not a break — start from the last weekday.
-        if !days.contains(cursor) {
-            cursor = calendar.date(byAdding: .day, value: -1, to: cursor) ?? cursor
-        }
-        while true {
-            if calendar.isDateInWeekend(cursor) {
-                cursor = calendar.date(byAdding: .day, value: -1, to: cursor) ?? cursor
-                continue
-            }
-            guard days.contains(cursor) else { break }
-            count += 1
-            cursor = calendar.date(byAdding: .day, value: -1, to: cursor) ?? cursor
-        }
-        return count
+        StudyCalendar.streak(studiedDays: studiedDays, now: now, calendar: calendar)
     }
 
     func markStudied(_ date: Date = Date(), calendar: Calendar = .current) {

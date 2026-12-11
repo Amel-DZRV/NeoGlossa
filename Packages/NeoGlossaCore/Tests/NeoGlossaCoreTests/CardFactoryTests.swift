@@ -23,16 +23,18 @@ struct CardFactoryTests {
         #expect(cards.contains { $0.type == .nounRecognition })
     }
 
-    @Test("The deferred sibling is never seeded onto a weekend")
-    func siblingSeedAvoidsWeekend() {
-        // Introduced on a Friday, so +1 day would land on Saturday.
+    @Test("Weekends are study days: the deferred sibling may be due on a Saturday")
+    func siblingSeedMayLandOnWeekend() {
+        // Introduced on a Friday, so +1 day is a Saturday and stays one.
         let friday = calendar.date(byAdding: .day, value: 4, to: monday)!
+        let saturday = calendar.date(byAdding: .day, value: 5, to: monday)!
         let cards = CardFactory.cards(
             forNoun: 1, hasGloss: true, hasPlural: false,
             introducedOn: friday, calendar: calendar
         )
         let recognition = cards.first { $0.type == .nounRecognition }!
-        #expect(calendar.isDateInWeekend(recognition.scheduler.due) == false)
+        #expect(calendar.isDateInWeekend(recognition.scheduler.due))
+        #expect(calendar.isDate(recognition.scheduler.due, inSameDayAs: saturday))
     }
 
     @Test("A plural card is created locked")
