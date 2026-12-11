@@ -122,7 +122,7 @@ struct HomeView: View {
 
     private func tile(_ mode: StudyMode) -> some View {
         let figures = model.modes.first { $0.mode == mode }
-        let count = figures?.due ?? 0
+        let count = (model.isFirstRun ? figures?.new : figures?.due) ?? 0
         return ModeTile(
             title: Self.title(mode), count: count, unit: model.tileUnit,
             systemImage: Self.icon(mode), detail: Self.detail(mode),

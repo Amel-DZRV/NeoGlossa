@@ -32,21 +32,27 @@ struct HomeModel: Equatable {
 }
 
 extension HomeModel {
-    /// "8 day streak".
-    var streakText: String { "\(streak) day streak" }
+    /// "8 day streak"; on the first run the streak has not started: "Day 1".
+    var streakText: String { isFirstRun ? "Day 1" : "\(streak) day streak" }
 
-    /// The unit beside a tile's count.
-    var tileUnit: String { "due" }
+    /// The tiles count what is new on the first run, what is due after.
+    var tileUnit: String { isFirstRun ? "new" : "due" }
+
+    /// New cards a first session would introduce: the Mixed figure.
+    var firstSessionNewWords: Int { modes.first { $0.mode == .mixed }?.new ?? 0 }
 
     /// The pill beside "Study"; none on an ordinary day.
-    var studyChip: String? { nil }
+    var studyChip: String? {
+        isFirstRun ? "Day 1 · \(firstSessionNewWords) new words" : nil
+    }
 
     /// The Start button's label.
-    var startTitle: String { "Start" }
+    var startTitle: String { isFirstRun ? "Start your first session" : "Start" }
 
     /// VoiceOver text for the star calendar, which is one image to it.
     var calendarLabel: String {
         let days = studiedDays.count
+        if days == 0 { return "\(monthName): no days studied yet, today not started" }
         return "\(monthName): \(days) \(days == 1 ? "day" : "days") studied, today not started yet"
     }
 }
