@@ -41,17 +41,23 @@ extension HomeModel {
     /// New cards a first session would introduce: the Mixed figure.
     var firstSessionNewWords: Int { modes.first { $0.mode == .mixed }?.new ?? 0 }
 
-    /// The pill beside "Study"; none on an ordinary day.
+    /// The pill beside "Study": only on the first run and once today is done.
     var studyChip: String? {
-        isFirstRun ? "Day 1 · \(firstSessionNewWords) new words" : nil
+        if isFirstRun { return "Day 1 · \(firstSessionNewWords) new words" }
+        if todayStudied { return "All done for today" }
+        return nil
     }
 
-    /// The Start button's label.
-    var startTitle: String { isFirstRun ? "Start your first session" : "Start" }
+    /// Start becomes "Study ahead" when nothing is left to review today.
+    var startTitle: String {
+        if isFirstRun { return "Start your first session" }
+        return todayStudied ? "Study ahead" : "Start"
+    }
 
     /// VoiceOver text for the star calendar, which is one image to it.
     var calendarLabel: String {
         let days = studiedDays.count
+        if todayStudied { return "\(monthName): \(days) \(days == 1 ? "day" : "days") studied, done for today" }
         if days == 0 { return "\(monthName): no days studied yet, today not started" }
         return "\(monthName): \(days) \(days == 1 ? "day" : "days") studied, today not started yet"
     }
