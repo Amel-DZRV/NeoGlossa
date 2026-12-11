@@ -33,8 +33,7 @@ struct SummaryView: View {
                             Text(miss.prompt).labelStyle(Theme.placeholder)
                             HStack(spacing: 6) {
                                 if let article = miss.article {
-                                    GenderArticle(article: article, gender: Gender(article: article))
-                                        .typeStyle(TypeScale.example)
+                                    ArticleText(article, gender: Gender(article: article), size: 17)
                                 }
                                 Text(miss.word)
                                     .typeStyle(TypeScale.example)
@@ -54,8 +53,9 @@ struct SummaryView: View {
 
             VStack(spacing: Theme.Space.xs) {
                 PrimaryButton(
-                    title: copied ? "Copied" : "Copy list",
-                    trailing: "markdown",
+                    copied ? "Copied" : "Copy list",
+                    kind: .outlined,
+                    leadingIcon: Icon.copy,
                     isEnabled: !misses.isEmpty
                 ) {
                     UIPasteboard.general.string = ErrorLogExport.markdown(for: misses)

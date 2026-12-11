@@ -50,9 +50,7 @@ struct ReviewView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            ProgressRail(total: store.queue.count, current: store.position)
-            Text("\(min(store.position + 1, store.queue.count)) / \(store.queue.count)")
-                .labelStyle(Theme.placeholder)
+            ProgressRail(total: store.queue.count, completed: store.position, inProgress: true)
         }
     }
 
@@ -145,11 +143,11 @@ struct ReviewView: View {
 
         HStack(spacing: 8) {
             if parts.count == 2, let gender = Gender(article: parts[0]) {
-                GenderArticle(article: parts[0], gender: gender).typeStyle(TypeScale.noun)
+                ArticleText(parts[0], gender: gender, size: 46)
                 Text(parts[1]).typeStyle(TypeScale.noun)
             } else if parts.count == 2 {
                 // Verbs and prepositions carry no colour, by design.
-                GenderArticle(article: parts[0], gender: nil).typeStyle(TypeScale.noun)
+                ArticleText(parts[0], gender: nil, size: 46)
                 Text(parts[1]).typeStyle(TypeScale.noun)
             } else {
                 Text(answer).typeStyle(TypeScale.noun)
@@ -167,7 +165,11 @@ struct ReviewView: View {
             if result.isCorrect {
                 HStack(spacing: Theme.Space.xs) {
                     ForEach([Rating.hard, .good, .easy], id: \.self) { rating in
-                        RatingButton(title: title(rating), interval: intervalText(rating)) {
+                        GradeButton(
+                            title: title(rating),
+                            interval: intervalText(rating),
+                            isEmphasised: rating == .good
+                        ) {
                             commit(rating)
                         }
                     }
@@ -175,9 +177,8 @@ struct ReviewView: View {
             } else {
                 // A miss is graded Again automatically; there is nothing to rate.
                 PrimaryButton(
-                    title: "Again",
-                    trailing: "\(QueueBuilder.reinsertionOffset) cards from now",
-                    tint: Theme.primary
+                    "Again",
+                    kind: .wrong(subline: "\(QueueBuilder.reinsertionOffset) cards from now")
                 ) {
                     commit(.again)
                 }
@@ -222,8 +223,7 @@ struct ReviewView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             PrimaryButton(
-                title: "Submit",
-                trailing: "↵",
+                "Submit",
                 isEnabled: !typed.trimmingCharacters(in: .whitespaces).isEmpty,
                 action: submit
             )

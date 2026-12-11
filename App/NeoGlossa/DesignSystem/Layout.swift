@@ -12,6 +12,12 @@ public enum Layout {
         sizeClass == .regular ? padScale : 1
     }
 
+    /// A value the boards draw differently on iPad rather than at exactly
+    /// 1.35x (icon buttons 44 -> 52, mode tiles 118 -> 188).
+    public static func pick(_ phone: CGFloat, _ pad: CGFloat, _ scale: CGFloat) -> CGFloat {
+        scale > 1 ? pad : phone
+    }
+
     /// Side padding: 24 on iPhone, 48 on iPad.
     public static func pageSide(_ scale: CGFloat) -> CGFloat { scale > 1 ? 48 : 24 }
     /// Extra top padding beyond the safe area (boards: 60 / 56 minus the status bar).

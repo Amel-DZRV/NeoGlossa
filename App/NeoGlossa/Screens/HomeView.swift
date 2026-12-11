@@ -24,12 +24,7 @@ struct HomeView: View {
 
             Spacer()
 
-            PrimaryButton(
-                title: "Start",
-                trailing: "→",
-                tint: Theme.primary,
-                action: onStart
-            )
+            PrimaryButton("Start", trailingIcon: Icon.arrow, action: onStart)
         }
         .padding(.horizontal, Theme.Space.gutter)
         .padding(.top, Theme.Space.safeTop)

@@ -32,6 +32,11 @@ public struct TypeStyle: Sendable {
         self.monospacedDigits = tabular
     }
 
+    /// The same role in another weight (e.g. a bold input role as a button).
+    public func withWeight(_ weight: Weight) -> TypeStyle {
+        TypeStyle(size, weight, tracking: tracking, tabular: monospacedDigits)
+    }
+
     /// The font at a layout scale (1 on iPhone, 1.35 on iPad). Display sizes
     /// are fixed so a large Dynamic Type setting cannot push a 104pt count
     /// off screen; text sizes follow Dynamic Type.
