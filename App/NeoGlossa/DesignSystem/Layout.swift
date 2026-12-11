@@ -20,10 +20,13 @@ public enum Layout {
 
     /// Side padding: 24 on iPhone, 48 on iPad.
     public static func pageSide(_ scale: CGFloat) -> CGFloat { scale > 1 ? 48 : 24 }
-    /// Extra top padding beyond the safe area (boards: 60 / 56 minus the status bar).
-    public static func pageTop(_ scale: CGFloat) -> CGFloat { scale > 1 ? 24 : 16 }
-    /// Extra bottom padding beyond the safe area (boards: 34 / 48).
-    public static func pageBottom(_ scale: CGFloat) -> CGFloat { scale > 1 ? 32 : 16 }
+    /// Top of the content, measured from the screen edge (boards: 60 on iPhone,
+    /// where it stands in for the status bar; 56 on iPad). The safe area counts
+    /// toward it rather than adding to it.
+    public static func pageTop(_ scale: CGFloat) -> CGFloat { scale > 1 ? 56 : 60 }
+    /// Bottom of the content, from the screen edge (boards: 34 on iPhone, the
+    /// home indicator area; 48 on iPad).
+    public static func pageBottom(_ scale: CGFloat) -> CGFloat { scale > 1 ? 48 : 34 }
 }
 
 private struct LayoutScaleKey: EnvironmentKey {
@@ -49,14 +52,18 @@ private struct LayoutScaled: ViewModifier {
 private struct PageFrame: ViewModifier {
     @Environment(\.layoutScale) private var k
     var column: Bool
+    @State private var inset = EdgeInsets()
 
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: column ? Layout.columnMaxWidth : .infinity)
             .padding(.horizontal, Layout.pageSide(k))
-            .padding(.top, Layout.pageTop(k))
-            .padding(.bottom, Layout.pageBottom(k))
+            // The design value is measured from the screen edge, so only what
+            // the safe area does not already cover is added.
+            .padding(.top, max(0, Layout.pageTop(k) - inset.top))
+            .padding(.bottom, max(0, Layout.pageBottom(k) - inset.bottom))
             .frame(maxWidth: .infinity)
+            .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { inset = $0 }
     }
 }
 
@@ -66,8 +73,8 @@ extension View {
     /// of them in step.
     func layoutScaled() -> some View { modifier(LayoutScaled()) }
 
-    /// Page padding from the boards (24 / 48 sides, safe area on top and
-    /// bottom). `column: true` also centres a 640pt-max column, for Review,
+    /// Page padding from the boards (24 / 48 sides; top and bottom are the
+    /// larger of the safe area and the design value, from the screen edge). `column: true` also centres a 640pt-max column, for Review,
     /// Session start, Summary and Why?.
     func pageFrame(column: Bool = false) -> some View { modifier(PageFrame(column: column)) }
 }
