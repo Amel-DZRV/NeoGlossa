@@ -10,7 +10,7 @@ struct ReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(spacing: Theme.Space.s) {
-                ProgressRail(total: model.total, completed: model.completed, inProgress: true)
+                ProgressRail(total: model.total, completed: model.completed, inProgress: model.inProgress)
                 IconButton(Icon.cross, label: "Close", action: actions.close)
             }
             Spacer()

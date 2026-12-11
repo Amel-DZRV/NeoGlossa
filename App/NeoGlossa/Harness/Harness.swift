@@ -39,7 +39,7 @@ enum Harness {
     }
 
     /// The view for a key, or nil when no fixture claims it.
-    static func view(for rawKey: String) -> AnyView? {
+    @MainActor static func view(for rawKey: String) -> AnyView? {
         let key = normalised(rawKey)
         if key == "component-sheet" { return AnyView(ComponentSheet()) }
 
@@ -60,7 +60,7 @@ enum Harness {
     }
 
     /// A widget at its exact Home Screen size, centred on a neutral ground.
-    private static func widget(state: String) -> AnyView? {
+    @MainActor private static func widget(state: String) -> AnyView? {
         guard let content = WidgetsFixtures.view(state: state) else { return nil }
         let size = state.hasPrefix("medium") ? WidgetMetrics.medium : WidgetMetrics.small
         return AnyView(

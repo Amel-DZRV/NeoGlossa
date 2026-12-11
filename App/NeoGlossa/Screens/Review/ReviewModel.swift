@@ -4,6 +4,9 @@ struct ReviewModel: Equatable {
     /// Cards in the session and cards finished so far.
     var total = 0
     var completed = 0
+    /// True on a card's front, where the next rail segment is the one in
+    /// progress; false once the answer is showing.
+    var inProgress = true
 }
 
 /// What the Review screen can ask for.

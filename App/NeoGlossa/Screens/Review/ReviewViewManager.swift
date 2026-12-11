@@ -19,7 +19,7 @@ final class ReviewViewManager {
     }
 
     var model: ReviewModel {
-        ReviewModel(total: store.queue.count, completed: store.position)
+        ReviewModel(total: store.queue.count, completed: store.position, inProgress: true)
     }
 
     var actions: ReviewActions {
