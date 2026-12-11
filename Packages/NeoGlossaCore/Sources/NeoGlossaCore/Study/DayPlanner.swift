@@ -35,6 +35,8 @@ public struct ModeCounts: Sendable, Equatable {
 
 /// The pure part of starting a day: which cards are in play for a mode, how
 /// many new words fit, and what to pull ahead when there is nothing to do.
+/// The daily cap bounds ordinary introduction across sessions; study ahead is
+/// the deliberate exception and ignores it (see `plan`).
 ///
 /// It touches no storage. The store feeds it snapshots and persists what it
 /// returns, so the same call answers both "what will this session hold?"
@@ -74,9 +76,16 @@ public struct DayPlanner: Sendable {
     /// Stable identity of a card across snapshots.
     public static func key(_ card: Card) -> String { "\(card.lexemeId)-\(card.type.rawValue)" }
 
+    /// With nothing due and nothing new in the mode, the session studies ahead:
+    /// it introduces up to one daily cap of the mode's next words, or failing
+    /// that pulls the earliest upcoming cards. The user asked for more, so
+    /// this ignores `introducedToday`; each study-ahead session may bring a
+    /// full cap again.
+    ///
     /// - Parameters:
     ///   - cards: every existing card.
-    ///   - introducedToday: words already introduced earlier today.
+    ///   - introducedToday: words already introduced earlier today; they use
+    ///     up the cap for ordinary introduction only.
     ///   - averageSecondsPerCard: rolling mean, nil without history.
     public func plan(
         mode: StudyMode,
@@ -127,6 +136,7 @@ public struct DayPlanner: Sendable {
         var ahead: [Card] = []
         let isStudyAhead = reviews.isEmpty && newToday.isEmpty
         if isStudyAhead {
+            // Deliberately not reduced by `introducedToday`.
             let limit = throttle.dailyCap
             created = introducer.introduceAhead(
                 from: catalogue, alreadyIntroduced: Set(cards.map(\.lexemeId)),

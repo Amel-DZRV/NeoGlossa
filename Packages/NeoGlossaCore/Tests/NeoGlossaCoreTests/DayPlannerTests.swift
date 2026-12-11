@@ -188,6 +188,18 @@ struct DayPlannerTests {
         #expect(result.plan.total == 8)
     }
 
+    @Test("Study ahead ignores the daily cap: a full N words even after the cap is used up")
+    func studyAheadIgnoresCap() {
+        let big = (1...30).map { makeLexeme($0, pos: "noun", gender: "die") }
+        // Cap 8, already 20 introduced today: ordinary introduction is closed...
+        let used = plan(.nouns, cards: [reviewed(99, .nounProduction, due: day(3))],
+                        introducedToday: 20, catalogue: big + [makeLexeme(99, pos: "noun", gender: "die")])
+        // ...but with nothing due, study ahead still brings the next 8.
+        #expect(used.plan.isStudyAhead)
+        #expect(used.introducedWordCount == 8)
+        #expect(used.counts.new == 0)  // Home shows the capped figure, not study ahead
+    }
+
     @Test("With every word of the mode introduced, the earliest upcoming cards come first")
     func studyAheadUpcoming() {
         let cards = (11...13).map { reviewed($0, .verbPartizip, due: day($0 - 9)) }  // days 2,3,4
