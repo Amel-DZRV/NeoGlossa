@@ -7,11 +7,21 @@ struct NeoGlossaApp: App {
     let container: ModelContainer
     let lexicon: Lexicon
 
+    /// A harness launch never touches the on-disk store.
+    private static var inMemory: Bool {
+        #if DEBUG
+        Harness.key != nil
+        #else
+        false
+        #endif
+    }
+
     init() {
         FontRegistry.register()
         do {
             container = try ModelContainer(
-                for: CardRecord.self, ReviewLogEntry.self, ErrorLogEntry.self, StudyMeta.self
+                for: CardRecord.self, ReviewLogEntry.self, ErrorLogEntry.self, StudyMeta.self,
+                configurations: ModelConfiguration(isStoredInMemoryOnly: Self.inMemory)
             )
         } catch {
             fatalError("Could not open the store: \(error)")
@@ -25,9 +35,21 @@ struct NeoGlossaApp: App {
         lexicon = opened
     }
 
+    @ViewBuilder private var content: some View {
+        #if DEBUG
+        if let key = Harness.key {
+            HarnessRootView(key: key)
+        } else {
+            RootView(lexicon: lexicon)
+        }
+        #else
+        RootView(lexicon: lexicon)
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
-            RootView(lexicon: lexicon)
+            content
                 .layoutScaled()
                 .modelContainer(container)
                 .preferredColorScheme(.light)  // Forest & Cream is light only
