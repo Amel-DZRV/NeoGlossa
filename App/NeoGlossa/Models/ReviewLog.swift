@@ -62,6 +62,9 @@ final class ErrorLogEntry {
 final class StudyMeta {
     var startedOn: Date = Date()
     var studiedDays: [Date] = []
+    /// Daily study minutes, the one user setting. Stored raw; read through
+    /// `StudySettings.clamp` so a bad value can never reach the throttle.
+    var dailyMinutes: Int = StudySettings.defaultMinutes
 
     init(startedOn: Date = Date()) {
         self.startedOn = startedOn

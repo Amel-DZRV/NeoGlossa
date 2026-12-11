@@ -5,14 +5,11 @@ import NeoGlossaCore
 
 /// Everything the app does with the scheduler, in one place.
 ///
-/// Constants that a settings screen would have exposed live here. Changing
-/// one is a one-line edit and a rebuild, which for a personal build is
-/// faster than building a screen.
+/// The one user setting, daily study minutes, is persisted in `StudyMeta`.
 @Observable
 @MainActor
 final class StudyStore {
 
-    static let targetDailyMinutes: Double = 45
     static let targetRetention: Double = 0.9
 
     private let context: ModelContext
@@ -50,6 +47,20 @@ final class StudyStore {
     }
 
     func lexeme(_ id: Int) -> Lexeme? { lexemesById[id] }
+
+    // MARK: - Settings
+
+    /// Daily study minutes, 10...120 in steps of 5. Setting snaps and clamps.
+    var dailyMinutes: Int {
+        get { StudySettings.clamp(minutes: meta().dailyMinutes) }
+        set {
+            meta().dailyMinutes = StudySettings.clamp(minutes: newValue)
+            try? context.save()
+        }
+    }
+
+    /// Words introduced per day, derived from `dailyMinutes`.
+    var newWordsPerDay: Int { StudySettings.newWordsPerDay(minutes: dailyMinutes) }
 
     // MARK: - Home screen figures
 
@@ -145,11 +156,10 @@ final class StudyStore {
     private func makeNewCards(
         dueReviewCount: Int, alreadyIntroduced: Set<Int>, now: Date
     ) -> [CardRecord] {
-        let throttle = NewCardThrottle(targetMinutes: Self.targetDailyMinutes)
+        let throttle = NewCardThrottle(targetMinutes: Double(dailyMinutes))
         let count = throttle.newCardCount(
             dueReviewCount: dueReviewCount,
-            averageSecondsPerCard: rollingAverageSeconds(),
-            weeksSinceStart: NewCardThrottle.weeksSinceStart(from: meta().startedOn, to: now)
+            averageSecondsPerCard: rollingAverageSeconds()
         )
         let cards = introducer.introduce(
             from: catalogue, alreadyIntroduced: alreadyIntroduced,
