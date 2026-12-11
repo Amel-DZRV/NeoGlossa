@@ -62,6 +62,31 @@ final class StudyStore {
     /// Words introduced per day, derived from `dailyMinutes`.
     var newWordsPerDay: Int { StudySettings.newWordsPerDay(minutes: dailyMinutes) }
 
+    // MARK: - Why?
+
+    /// Built once from the lexicon's nouns; the rule table itself is fixed.
+    @ObservationIgnored private var cachedExplainer: GenderExplainer?
+
+    private var genderExplainer: GenderExplainer {
+        if let cachedExplainer { return cachedExplainer }
+        let built = GenderExplainer(
+            nouns: catalogue.compactMap { lexeme in
+                lexeme.pos == "noun" ? lexeme.gender.map { (word: lexeme.word, gender: $0) } : nil
+            }
+        )
+        cachedExplainer = built
+        return built
+    }
+
+    /// The rule behind a noun's article, with example and exception chips,
+    /// or nil when no rule applies (the screen then hides the Why? chip).
+    /// Always from the rule table, never from a language model.
+    func explanation(for lexemeId: Int) -> GenderExplanation? {
+        guard let lexeme = lexemesById[lexemeId], lexeme.pos == "noun",
+              let gender = lexeme.gender else { return nil }
+        return genderExplainer.explanation(word: lexeme.word, gender: gender)
+    }
+
     // MARK: - Home screen figures
 
     var learnedCount: Int {
