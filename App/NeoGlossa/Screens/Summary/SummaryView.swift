@@ -1,69 +1,174 @@
 import SwiftUI
 
-/// Only the misses. Not a summary of everything. Placeholder styling: the
-/// summary track rewrites this to the design.
+/// Only the misses. Not a summary of everything. Two layouts: the list of
+/// missed words with Copy list / Back to home pinned below, and the clean
+/// board (large check, "Nothing missed").
 struct SummaryView: View {
+    @Environment(\.layoutScale) private var k
     let model: SummaryModel
     var actions: SummaryActions = .none
 
     @State private var copied = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Session ended").labelStyle(Theme.placeholder)
-                .padding(.bottom, Theme.Space.m)
-
-            Text(model.headline)
-                .typeStyle(TypeScale.figure)
-                .foregroundStyle(Theme.ink)
-            Text(model.subline)
-                .typeStyle(TypeScale.secondary)
-                .foregroundStyle(Theme.secondary)
-                .padding(.top, 6)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(model.misses) { miss in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(miss.prompt).labelStyle(Theme.placeholder)
-                            HStack(spacing: 6) {
-                                if let article = miss.article {
-                                    ArticleText(article, gender: Gender(article: article), size: 17)
-                                }
-                                Text(miss.word)
-                                    .typeStyle(TypeScale.example)
-                                    .foregroundStyle(Theme.ink)
-                            }
-                            Text(miss.givenLine)
-                                .typeStyle(TypeScale.secondary)
-                                .foregroundStyle(Theme.placeholder)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, Theme.Space.s)
-                        Rectangle().fill(Theme.border).frame(height: 1)
-                    }
-                }
-            }
-            .padding(.top, Theme.Space.m)
-
-            VStack(spacing: Theme.Space.xs) {
-                PrimaryButton(
-                    copied ? "Copied" : "Copy list",
-                    kind: .outlined,
-                    leadingIcon: Icon.copy,
-                    isEnabled: !model.misses.isEmpty
-                ) {
-                    actions.copyList()
-                    copied = true
-                }
-                Button("Back to home", action: actions.backToHome)
-                    .typeStyle(TypeScale.buttonLabel)
-                    .foregroundStyle(Theme.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
+        Group {
+            if model.misses.isEmpty { clean } else { missed }
         }
         .pageFrame(column: true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.bg.ignoresSafeArea())
+    }
+
+    // MARK: Missed
+
+    private var missed: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: Layout.pick(4, 6, k)) {
+                Text("Session ended")
+                    .typeStyle(TypeStyle(14, .bold, pad: 18), color: Theme.secondary)
+                    .frame(height: Layout.pick(20, 24, k), alignment: .leading)
+                Text(model.headline)
+                    .typeStyle(TypeScale.summaryTitle, color: Theme.ink)
+                    .frame(height: Layout.pick(42, 64, k), alignment: .leading)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                Text(model.subline)
+                    .typeStyle(TypeScale.body, color: Theme.secondary)
+                    .frame(height: Layout.pick(20, 28, k), alignment: .leading)
+            }
+            .padding(.top, Layout.pick(0, 24, k))
+            .accessibilityElement(children: .combine)
+
+            ScrollView {
+                VStack(spacing: Layout.pick(12, 16, k)) {
+                    ForEach(model.misses) { MissRow(miss: $0) }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .padding(.top, Layout.pick(22, 36, k))
+            .padding(.bottom, Layout.pick(18, 28, k))
+
+            VStack(spacing: Layout.pick(12, 16, k)) {
+                PrimaryButton(
+                    copied ? "Copied" : "Copy list",
+                    kind: .outlined,
+                    leadingIcon: Icon.copy,
+                    height: .tall
+                ) {
+                    actions.copyList()
+                    copied = true
+                }
+                PrimaryButton("Back to home", height: .tall, action: actions.backToHome)
+            }
+        }
+    }
+
+    // MARK: Clean
+
+    private var clean: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: Layout.pick(18, 28, k)) {
+                IconImage(systemName: Icon.check, size: 44, padSize: 64, weight: .heavy)
+                    .foregroundStyle(Theme.primary)
+                    .frame(width: Layout.pick(104, 152, k), height: Layout.pick(104, 152, k))
+                    .background(
+                        Theme.chip,
+                        in: RoundedRectangle(cornerRadius: Layout.pick(36, 52, k))
+                    )
+                VStack(spacing: Layout.pick(6, 8, k)) {
+                    Text(model.headline)
+                        .typeStyle(TypeScale.summaryTitle, color: Theme.ink)
+                        .frame(height: Layout.pick(42, 64, k))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                    Text(model.subline)
+                        .typeStyle(TypeScale.body, color: Theme.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(minHeight: Layout.pick(20, 28, k))
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            PrimaryButton("Back to home", height: .tall, action: actions.backToHome)
+        }
+    }
+}
+
+/// One missed word: the article tile (or the card's icon), the English word,
+/// the German word, what was said and, where it applies, the second-pass pill.
+private struct MissRow: View {
+    @Environment(\.layoutScale) private var k
+    let miss: SummaryModel.Miss
+
+    var body: some View {
+        let radius = Layout.radius(Theme.Radius.card, k)
+        HStack(spacing: Layout.pick(14, 20, k)) {
+            tile
+            VStack(alignment: .leading, spacing: 2) {
+                Text(miss.prompt)
+                    .typeStyle(TypeScale.caption, color: Theme.secondary)
+                    .frame(height: Layout.pick(18, 22, k), alignment: .leading)
+                Text(miss.word)
+                    .typeStyle(TypeScale.summaryWord, color: Theme.ink)
+                    .frame(height: Layout.pick(28, 40, k), alignment: .leading)
+                Text(miss.givenLine)
+                    .typeStyle(TypeScale.caption, color: Theme.secondary)
+                    .frame(height: Layout.pick(18, 22, k), alignment: .leading)
+                if miss.correctedLater {
+                    SecondPassPill().padding(.top, Layout.pick(4, 6, k))
+                }
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        // +1: the 1pt border is drawn inside the box here, the board's sits outside the padding.
+        .padding(.horizontal, Layout.pick(16, 24, k) + 1)
+        .padding(.vertical, Layout.pick(14, 20, k) + 1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: radius))
+        .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(Theme.border, lineWidth: 1) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    @ViewBuilder private var tile: some View {
+        if let gender = Gender(article: miss.article) {
+            ArticleTile(gender, variant: .summary)
+        } else {
+            // Verbs and prepositions have no article: the card's own icon.
+            IconChip(
+                systemName: miss.iconName,
+                side: Layout.pick(56, 76, k),
+                radius: Layout.pick(Theme.Radius.field, 24, k),
+                glyph: Layout.pick(24, 32, k)
+            )
+        }
+    }
+
+    private var accessibilityText: String {
+        let word = [miss.article, miss.word].compactMap { $0 }.joined(separator: " ")
+        let tail = miss.correctedLater ? ", right on second pass" : ""
+        return "\(miss.prompt), \(word), \(miss.givenLine)\(tail)"
+    }
+}
+
+/// "✓ Right on second pass": 12 / 800 (iPad 15), padding 3 x 10 / 8 (iPad 4 x 14 / 10).
+private struct SecondPassPill: View {
+    @Environment(\.layoutScale) private var k
+
+    var body: some View {
+        HStack(spacing: Layout.pick(4, 6, k)) {
+            IconImage(systemName: Icon.check, size: 14, padSize: 16, weight: .heavy)
+            Text("Right on second pass")
+                .typeStyle(TypeStyle(12, .extraBold, pad: 15))
+        }
+        .foregroundStyle(Theme.primary)
+        .padding(.leading, Layout.pick(8, 10, k))
+        .padding(.trailing, Layout.pick(10, 14, k))
+        .padding(.vertical, Layout.pick(3, 4, k))
+        .background(Theme.chip, in: Capsule())
+        .fixedSize()
     }
 }

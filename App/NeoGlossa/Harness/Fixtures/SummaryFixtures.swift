@@ -9,19 +9,19 @@ enum SummaryFixtures {
         case "missed":
             return AnyView(SummaryView(model: SummaryModel(
                 headline: "3 words missed",
-                subline: "Only the misses are listed. 12 cards seen.",
+                subline: "12 cards seen",
                 misses: [
-                    .init(id: 1, prompt: "the appointment", article: "der", word: "Termin",
-                          givenLine: "you said “die Termin”"),
-                    .init(id: 2, prompt: "the window", article: "das", word: "Fenster",
-                          givenLine: "you said “der Fenster” · second pass correct"),
-                    .init(id: 3, prompt: "the station", article: "der", word: "Bahnhof",
-                          givenLine: "you said “nothing”"),
+                    .init(id: 1, prompt: "appointment", article: "der", word: "Termin",
+                          givenLine: "you said “die Termin”", correctedLater: true),
+                    .init(id: 2, prompt: "recipe", article: "das", word: "Rezept",
+                          givenLine: "you said “die Rezept”"),
+                    .init(id: 3, prompt: "rent", article: "die", word: "Miete",
+                          givenLine: "you said “das Miete”"),
                 ]
             )))
         case "clean":
             return AnyView(SummaryView(model: SummaryModel(
-                headline: "Nothing missed", subline: "All 12 answered on the first try."
+                headline: "Nothing missed", subline: "12 cards seen"
             )))
         default: return nil
         }
