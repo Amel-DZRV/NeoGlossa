@@ -12,15 +12,15 @@ enum GrammarFixtures {
         case "empty":
             return AnyView(GrammarListView(model: listModel(query: "gerund")))
         case "detail":
-            return AnyView(GrammarDetailView(model: GrammarDetailModel(
-                topicID: "akkusativ", title: "Akkusativ"
-            )))
+            return AnyView(GrammarDetailView(model: detailModel(topicID: "modal-verbs")))
         case "detail-placeholder":
-            return AnyView(GrammarDetailView(model: GrammarDetailModel(
-                topicID: "placeholder", title: "Placeholder topic"
-            )))
+            return AnyView(GrammarDetailView(model: detailModel(topicID: "negation")))
         default: return nil
         }
+    }
+
+    private static func detailModel(topicID: String) -> GrammarDetailModel {
+        GrammarDetailModel.make(content: .bundled, topicID: topicID)
     }
 
     private static func listModel(query: String) -> GrammarListModel {
