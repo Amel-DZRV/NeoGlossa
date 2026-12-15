@@ -107,12 +107,19 @@ private struct VerbAnswerCard: View {
     private var word: some View {
         let style = TypeScale.noun.padded(65)
         let cue = Layout.pick(4, 5, k)
+        // The board's inline border sits at the bottom of the font's content
+        // area: 11 (iPad 15) below the baseline, which is `drop` under the
+        // line box; `gap` is the space left under it for the meaning.
+        let drop = Layout.pick(4, 6.5, k)
+        let gap = Layout.pick(2.5, 4.5, k)
         return HStack(alignment: .firstTextBaseline, spacing: 0) {
             if let prefix = verb.prefix {
                 Text(prefix)
                     .typeStyle(style, color: Theme.primary)
-                    .padding(.bottom, cue)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Theme.primary).frame(height: cue) }
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(Theme.primary).frame(height: cue).offset(y: cue + drop)
+                    }
+                    .padding(.bottom, gap)
             }
             Text(verb.stem).typeStyle(style, color: Theme.ink)
         }
@@ -123,8 +130,7 @@ private struct VerbAnswerCard: View {
     }
 
     private var forms: some View {
-        let shape = RoundedRectangle(cornerRadius: Layout.pick(22, 30, k))
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             ForEach(Array(verb.forms.enumerated()), id: \.offset) { index, form in
                 if index > 0 { CardDivider() }
                 HStack(spacing: Layout.pick(12, 16, k)) {
@@ -137,9 +143,8 @@ private struct VerbAnswerCard: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .background(Theme.surface, in: shape)
-        .overlay { shape.strokeBorder(Theme.border, lineWidth: 1) }
-        .clipShape(shape)
+        // The 1pt border sits outside the rows, as on the board: rows keep 46.
+        .borderedSurface(radius: Layout.pick(22, 30, k))
     }
 }
 
@@ -154,19 +159,19 @@ private struct PrepAnswerCard: View {
     var body: some View {
         VStack(spacing: Layout.pick(12, 16, k)) {
             Text(prep.word)
-                .typeStyle(TypeStyle(60, .extraBold, tracking: -0.04, pad: 81), color: Theme.ink)
+                .typeStyle(TypeStyle(60, .extraBold, tracking: -0.04, pad: 81, lineHeight: 66, padLineHeight: 89), color: Theme.ink)
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
             Text("+ \(prep.caseTitle)")
-                .typeStyle(TypeStyle(24, .extraBold, pad: 32), color: Theme.onPrimary)
+                .typeStyle(TypeStyle(24, .extraBold, pad: 32, lineHeight: 30, padLineHeight: 40), color: Theme.onPrimary)
                 .padding(.horizontal, Layout.pick(22, 30, k))
                 .padding(.vertical, Layout.pick(8, 11, k))
                 .background(Theme.primary, in: Capsule())
             Text(prep.summary)
-                .typeStyle(TypeStyle(14, .bold, pad: 19), color: Theme.secondary)
+                .typeStyle(TypeStyle(14, .bold, pad: 19, lineHeight: 20, padLineHeight: 27), color: Theme.secondary)
                 .padding(.top, Layout.pick(8, 11, k))
             Text(prep.group)
-                .typeStyle(TypeStyle(15, .medium, pad: 20), color: Theme.ink)
+                .typeStyle(TypeStyle(15, .medium, pad: 20, lineHeight: 22, padLineHeight: 30), color: Theme.ink)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: Layout.pick(280, 378, k))
         }

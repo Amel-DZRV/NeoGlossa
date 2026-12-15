@@ -54,7 +54,7 @@ struct ReviewWhyOverlay: View {
                 GenderPill(why.gender, label: why.gender.label)
             }
             ruleCard("Pattern") {
-                Text(why.pattern).typeStyle(TypeScale.example.padded(23), color: Theme.ink)
+                Text(why.pattern).typeStyle(TypeScale.example.padded(23, lineHeight: 32), color: Theme.ink)
                 ChipFlow(spacing: Layout.pick(8, 11, k)) {
                     ForEach(Array(why.examples.enumerated()), id: \.offset) { _, chip in
                         ArticleChip(gender: chip.gender, noun: chip.noun)
