@@ -10,13 +10,29 @@ final class GrammarDetailViewManager {
     }
 
     private let navigation: Navigation
+    private let topicID: String
+    /// Nil means the bundled file, read in `start()`.
+    private let providedContent: GrammarContent?
+    private var isStarted = false
 
-    /// Built once from the grammar file; the page has no state to refresh.
-    let model: GrammarDetailModel
+    /// Built once from the grammar file in `start()`; the page has no state
+    /// to refresh.
+    private(set) var model: GrammarDetailModel
 
-    init(topicID: String, navigation: Navigation, content: GrammarContent = .bundled) {
+    /// Cheap: `RootView` builds the manager on every evaluation, so the page
+    /// is built in `start()`, not here.
+    init(topicID: String, navigation: Navigation, content: GrammarContent? = nil) {
         self.navigation = navigation
-        model = GrammarDetailModel.make(content: content, topicID: topicID)
+        self.topicID = topicID
+        providedContent = content
+        model = GrammarDetailModel(topicID: topicID)
+    }
+
+    /// Build the page for the topic. Called on appear.
+    func start() {
+        guard !isStarted else { return }
+        isStarted = true
+        model = GrammarDetailModel.make(content: providedContent ?? .bundled, topicID: topicID)
     }
 
     var actions: GrammarDetailActions {
@@ -34,5 +50,6 @@ struct GrammarDetailScreen: View {
 
     var body: some View {
         GrammarDetailView(model: manager.model, actions: manager.actions)
+            .onAppear { manager.start() }
     }
 }

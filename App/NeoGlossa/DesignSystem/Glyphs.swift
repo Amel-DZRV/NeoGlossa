@@ -76,19 +76,39 @@ enum BoardGlyph: CaseIterable, Sendable {
     }
 }
 
-/// A board glyph scaled from its 24-unit grid to the rect it is drawn in.
+/// A board glyph scaled from its 24-unit grid to the rect it is drawn in,
+/// centred when the rect is not square.
 struct BoardGlyphShape: Shape {
     /// SVG path data on the 24-unit grid.
     let data: String
+    /// The glyph the data came from, when it did: its parsed path is cached.
+    private let glyph: BoardGlyph?
 
-    init(_ glyph: BoardGlyph) { data = glyph.data }
-    init(data: String) { self.data = data }
+    init(_ glyph: BoardGlyph) {
+        data = glyph.data
+        self.glyph = glyph
+    }
+
+    init(data: String) {
+        self.data = data
+        glyph = nil
+    }
+
+    /// Every glyph parsed once, on first use: `path(in:)` runs on every
+    /// layout.
+    private static let parsed: [BoardGlyph: Path] = Dictionary(
+        uniqueKeysWithValues: BoardGlyph.allCases.map { ($0, SVGPath.parse($0.data)) }
+    )
 
     func path(in rect: CGRect) -> Path {
-        let unit = SVGPath.parse(data)
+        let unit = glyph.flatMap { Self.parsed[$0] } ?? SVGPath.parse(data)
         let scale = min(rect.width, rect.height) / 24
+        let origin = CGPoint(
+            x: rect.minX + (rect.width - 24 * scale) / 2,
+            y: rect.minY + (rect.height - 24 * scale) / 2
+        )
         return unit.applying(
-            CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: scale, y: scale)
+            CGAffineTransform(translationX: origin.x, y: origin.y).scaledBy(x: scale, y: scale)
         )
     }
 }
@@ -104,6 +124,12 @@ extension BoardGlyphShape {
 /// A small SVG path reader: M L H V A (circular arcs) Z, absolute and
 /// relative. It covers exactly the commands the boards' icons use.
 enum SVGPath {
+    /// A command the reader does not cover, or numbers it cannot read, would
+    /// silently cut the icon short; in DEBUG that fails loudly instead.
+    private static func reject(_ data: String, _ reason: String) {
+        assertionFailure("SVGPath: \(reason) in \"\(data)\"")
+    }
+
     static func parse(_ data: String) -> Path {
         var reader = Reader(Array(data))
         var path = Path()
@@ -127,33 +153,34 @@ enum SVGPath {
             let offset = relative ? current : .zero
             switch command {
             case "M", "m":
-                guard let x = reader.number(), let y = reader.number() else { return path }
+                guard let x = reader.number(), let y = reader.number() else { reject(data, "missing number for \(command)"); return path }
                 current = CGPoint(x: offset.x + x, y: offset.y + y)
                 start = current
                 path.move(to: current)
                 // Further pairs after a moveto are linetos.
                 command = relative ? "l" : "L"
             case "L", "l":
-                guard let x = reader.number(), let y = reader.number() else { return path }
+                guard let x = reader.number(), let y = reader.number() else { reject(data, "missing number for \(command)"); return path }
                 current = CGPoint(x: offset.x + x, y: offset.y + y)
                 path.addLine(to: current)
             case "H", "h":
-                guard let x = reader.number() else { return path }
+                guard let x = reader.number() else { reject(data, "missing number for \(command)"); return path }
                 current = CGPoint(x: offset.x + x, y: current.y)
                 path.addLine(to: current)
             case "V", "v":
-                guard let y = reader.number() else { return path }
+                guard let y = reader.number() else { reject(data, "missing number for \(command)"); return path }
                 current = CGPoint(x: current.x, y: offset.y + y)
                 path.addLine(to: current)
             case "A", "a":
                 guard let rx = reader.number(), reader.number() != nil, reader.number() != nil,
                       let large = reader.number(), let sweep = reader.number(),
                       let x = reader.number(), let y = reader.number()
-                else { return path }
+                else { reject(data, "missing number for \(command)"); return path }
                 let end = CGPoint(x: offset.x + x, y: offset.y + y)
                 addArc(to: &path, from: current, to: end, radius: rx, large: large != 0, sweep: sweep != 0)
                 current = end
             default:
+                reject(data, "unsupported command \(command)")
                 return path
             }
         }
