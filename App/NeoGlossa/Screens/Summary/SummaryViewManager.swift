@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import Observation
+import NeoGlossaCore
 
 @Observable
 @MainActor
@@ -16,11 +17,11 @@ final class SummaryViewManager {
     init(store: StudyStore, navigation: Navigation) {
         self.store = store
         self.navigation = navigation
-        self.model = Self.makeModel(store: store)
     }
 
-    /// Built once and on appear, never inside `body`.
-    private(set) var model: SummaryModel
+    /// Built on appear, never inside `body` and never in `init` (RootView
+    /// builds the manager on every evaluation).
+    private(set) var model = SummaryModel()
 
     func refresh() {
         let fresh = Self.makeModel(store: store)
@@ -30,9 +31,14 @@ final class SummaryViewManager {
     private static func makeModel(store: StudyStore) -> SummaryModel {
         let misses = store.uniqueMisses
         let seen = store.cardsSeen
+        // Nothing answered: either nothing was due, or the user left at once.
+        let quitEarly = seen == 0 && store.plannedCount > 0
         let headline: String
         let subline: String
-        if seen == 0 {
+        if quitEarly {
+            headline = "Session ended"
+            subline = "You left before answering a card."
+        } else if seen == 0 {
             headline = "Nothing due"
             subline = "No cards are due today, and the daily budget is already spent."
         } else if misses.isEmpty {
@@ -43,18 +49,50 @@ final class SummaryViewManager {
             subline = "\(seen) card\(seen == 1 ? "" : "s") seen"
         }
         return SummaryModel(
-            headline: headline, subline: subline,
-            misses: misses.map { miss in
-                .init(
-                    id: miss.lexemeId, prompt: miss.prompt, article: miss.article,
-                    // A miss does not carry its card type. Verb prompts are the
-                    // English "to call"; a preposition's prompt is the German word.
-                    iconName: miss.prompt.hasPrefix("to ") ? Icon.verbs : Icon.preps,
-                    word: miss.word, givenLine: "you said “\(miss.given)”",
-                    correctedLater: miss.correctedLater
-                )
-            }
+            headline: headline, subline: subline, quitEarly: quitEarly,
+            misses: misses.map(row)
         )
+    }
+
+    /// One missed word as the row draws it. Only a noun-production miss gets
+    /// the article tile, and its word is shown without the article (the tile
+    /// carries it). A recognition miss shows the English meaning and a plural
+    /// miss the plural with its article, both under the nouns icon.
+    private static func row(_ miss: StudyStore.Miss) -> SummaryModel.Miss {
+        let article: String?
+        let word: String
+        let icon: String
+        switch miss.cardType {
+        case .nounProduction:
+            article = miss.article
+            word = withoutArticle(miss.word)
+            icon = Icon.nouns
+        case .nounRecognition, .nounPlural:
+            article = nil
+            word = miss.word
+            icon = Icon.nouns
+        case .verbPartizip:
+            article = nil
+            word = miss.word
+            icon = Icon.verbs
+        case .prepCase:
+            article = nil
+            word = miss.word
+            icon = Icon.preps
+        }
+        return .init(
+            id: miss.lexemeId, prompt: miss.prompt, article: article, iconName: icon,
+            word: word, givenLine: "you said “\(miss.given)”",
+            correctedLater: miss.correctedLater
+        )
+    }
+
+    /// "der Termin" -> "Termin". Anything without a leading der/die/das is kept.
+    static func withoutArticle(_ text: String) -> String {
+        for article in ["der ", "die ", "das "] where text.hasPrefix(article) {
+            return String(text.dropFirst(article.count))
+        }
+        return text
     }
 
     var actions: SummaryActions {

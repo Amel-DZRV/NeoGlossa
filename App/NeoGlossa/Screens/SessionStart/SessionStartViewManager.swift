@@ -15,13 +15,19 @@ final class SessionStartViewManager {
 
     private let store: StudyStore
     private let navigation: Navigation
-    private var mode: StudyMode = .mixed
+    private var mode: StudyMode
+    /// Begin builds the session once; a second tap before the screen is
+    /// replaced must not call `startSession` again.
+    private var isBeginning = false
     /// Built by `refresh()` on appear and after a mode change, never per `body`
     /// evaluation (one `sessionPlan` fetch each time).
-    private(set) var model = SessionStartModel()
+    private(set) var model: SessionStartModel
 
-    init(store: StudyStore, navigation: Navigation) {
+    /// `mode` is the one picked on Home; it is the selection until changed here.
+    init(store: StudyStore, mode: StudyMode = .mixed, navigation: Navigation) {
         self.store = store
+        self.mode = mode
+        self.model = SessionStartModel(mode: mode)
         self.navigation = navigation
     }
 
@@ -42,6 +48,8 @@ final class SessionStartViewManager {
                 refresh()
             },
             begin: { [self] in
+                guard !isBeginning else { return }
+                isBeginning = true
                 store.startSession(mode: mode)
                 navigation.begin(store.queue.isEmpty)
             },
@@ -54,8 +62,8 @@ final class SessionStartViewManager {
 struct SessionStartScreen: View {
     @State private var manager: SessionStartViewManager
 
-    init(store: StudyStore, navigation: SessionStartViewManager.Navigation) {
-        _manager = State(initialValue: SessionStartViewManager(store: store, navigation: navigation))
+    init(store: StudyStore, mode: StudyMode = .mixed, navigation: SessionStartViewManager.Navigation) {
+        _manager = State(initialValue: SessionStartViewManager(store: store, mode: mode, navigation: navigation))
     }
 
     var body: some View {

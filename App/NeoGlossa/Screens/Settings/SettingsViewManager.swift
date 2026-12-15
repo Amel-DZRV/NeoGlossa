@@ -12,12 +12,17 @@ final class SettingsViewManager {
     private let store: StudyStore
     private let navigation: Navigation
 
-    /// Read from the store on creation and after each change, never per redraw.
-    private(set) var model: SettingsModel
+    /// Read from the store on appear and after each change, never per redraw.
+    private(set) var model = SettingsModel()
 
     init(store: StudyStore, navigation: Navigation) {
         self.store = store
         self.navigation = navigation
+    }
+
+    /// Read the stored settings. Called on appear, not from `init` (RootView
+    /// builds the manager on every evaluation).
+    func refresh() {
         model = Self.read(store)
     }
 
@@ -47,5 +52,6 @@ struct SettingsScreen: View {
 
     var body: some View {
         SettingsView(model: manager.model, actions: manager.actions)
+            .onAppear { manager.refresh() }
     }
 }

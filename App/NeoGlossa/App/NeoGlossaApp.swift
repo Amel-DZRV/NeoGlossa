@@ -100,14 +100,14 @@ struct RootView: View {
         switch route {
         case .home:
             HomeScreen(store: store, navigation: .init(
-                start: { router.push(.sessionStart) },
+                start: { router.push(.sessionStart($0)) },
                 openSettings: { router.push(.settings) },
                 openGrammar: { router.push(.grammarList) }
             ))
         case .settings:
             SettingsScreen(store: store, navigation: .init(done: { router.pop() }))
-        case .sessionStart:
-            SessionStartScreen(store: store, navigation: .init(
+        case .sessionStart(let mode):
+            SessionStartScreen(store: store, mode: mode, navigation: .init(
                 begin: { isEmpty in router.replaceTop(with: isEmpty ? .summary : .review) },
                 back: { router.pop() }
             ))
