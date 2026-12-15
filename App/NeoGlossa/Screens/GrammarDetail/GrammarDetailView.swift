@@ -168,7 +168,7 @@ struct GrammarDetailView: View {
                     }
                 }
                 .padding(.top, 2)
-                .padding(.bottom, Layout.pick(6, 8, k))
+                .padding(.bottom, Layout.pick(8, 10, k))
                 ForEach(Array(forms.rows.enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 0) {
                         Text(row.person)
