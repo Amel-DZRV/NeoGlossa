@@ -27,6 +27,13 @@ final class ReviewViewManager {
     @ObservationIgnored private var why: ReviewModel.Why?
     @ObservationIgnored private var isWhyOpen = false
     @ObservationIgnored private var shownAt = Date()
+    /// Counts the cards shown, so work that was started for one card (the
+    /// mic permission prompt) can tell the card has since changed.
+    @ObservationIgnored private var cardToken = 0
+    @ObservationIgnored private var hasStarted = false
+    @ObservationIgnored private var isClosed = false
+    /// The card whose mic start is awaiting authorisation; blocks a second start.
+    @ObservationIgnored private var micStartToken: Int?
 
     // Voice input. The recogniser is made on the first tap of the mic, so a
     // screen that is built and dropped never opens an audio engine.
@@ -48,6 +55,13 @@ final class ReviewViewManager {
             openWhy: { [weak self] in self?.setWhy(open: true) },
             closeWhy: { [weak self] in self?.setWhy(open: false) }
         )
+    }
+
+    /// Show the first card. Called when the screen appears, not from `init`
+    /// (RootView builds the manager on every evaluation); later calls do nothing.
+    func start() {
+        guard !hasStarted else { return }
+        hasStarted = true
         beginCard()
     }
 
@@ -55,6 +69,7 @@ final class ReviewViewManager {
 
     /// Start the card at the head of the queue: its front, nothing typed.
     private func beginCard() {
+        cardToken += 1
         resetVoice()
         result = nil
         back = nil
@@ -93,6 +108,7 @@ final class ReviewViewManager {
         guard graded.isCorrect ? graded.offeredRatings.contains(rating) : rating == .again else { return }
         let elapsed = Date().timeIntervalSince(shownAt)
         if store.commit(rating: rating, result: graded, elapsed: elapsed) {
+            isClosed = true
             navigation.finish()
         } else {
             beginCard()
@@ -100,6 +116,7 @@ final class ReviewViewManager {
     }
 
     private func close() {
+        isClosed = true
         resetVoice()
         store.endSession()
         navigation.finish()
@@ -311,8 +328,14 @@ final class ReviewViewManager {
         }
     }
 
-    /// An FSRS interval in days as the grade button shows it: "4 D", "2 M".
+    /// An FSRS interval in days as the grade button shows it: "4 D", "2 M"
+    /// (months). Under a day it is hours or minutes: "6 H", "10 M".
     static func intervalText(days: Double) -> String {
+        if days < 1 {
+            let hours = days * 24
+            if hours >= 1 { return "\(Int(hours.rounded())) H" }
+            return "\(max(1, Int((hours * 60).rounded()))) M"
+        }
         if days < 30 { return "\(max(1, Int(days.rounded()))) D" }
         if days < 365 { return "\(Int((days / 30).rounded())) M" }
         return "\(Int((days / 365).rounded())) Y"
@@ -349,15 +372,23 @@ final class ReviewViewManager {
     }
 
     private func toggleMic() {
-        guard result == nil, store.currentRecord?.type != .prepCase else { return }
+        guard !isClosed, result == nil, store.currentRecord?.type != .prepCase else { return }
         if voiceStarted, speech.state == .listening {
             speech.stopAndGrade(expectsArticle: expectsArticle)
             syncVoice()
             return
         }
         guard let lexeme = store.currentLexeme, let record = store.currentRecord else { return }
+        let token = cardToken
+        // A second tap while the permission prompt is up must not start twice.
+        guard micStartToken != token, !voiceStarted else { return }
+        micStartToken = token
         Task { @MainActor in
-            guard await speech.requestAuthorisation() else {
+            let granted = await speech.requestAuthorisation()
+            if micStartToken == token { micStartToken = nil }
+            // The prompt can sit open while the user types, closes or moves on.
+            guard !isClosed, result == nil, token == cardToken, !voiceStarted else { return }
+            guard granted else {
                 voiceNotice = .init(
                     title: "Microphone is off",
                     detail: "Turn it on in Settings, or type your answer."
@@ -449,5 +480,6 @@ struct ReviewScreen: View {
 
     var body: some View {
         ReviewView(model: manager.model, actions: manager.actions)
+            .onAppear { manager.start() }
     }
 }

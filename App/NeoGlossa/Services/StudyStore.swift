@@ -26,11 +26,17 @@ final class StudyStore {
 
     private(set) var queue: [CardRecord] = []
     private(set) var position: Int = 0
+    /// Cards the session started with, before `endSession` cut the queue. Zero
+    /// when nothing was due; above zero with `cardsSeen == 0` means the user quit.
+    private(set) var plannedCount: Int = 0
     private(set) var misses: [Miss] = []
 
     struct Miss: Identifiable {
         let id = UUID()
         let lexemeId: Int
+        /// Which card was missed, so a screen can tell a noun-production miss
+        /// (the answer carries the article) from a plural or a verb.
+        let cardType: CardType
         let prompt: String
         let article: String?
         let word: String
@@ -223,6 +229,7 @@ final class StudyStore {
         let inputs = result.queueInputs
         let built = queueBuilder.build(due: inputs.due, new: inputs.new)
         queue = built.queue.compactMap { byKey[DayPlanner.key($0)] }
+        plannedCount = queue.count
 
         // Anything that could not be separated waits until tomorrow, but a
         // card pulled ahead that is already later than that stays put.
@@ -341,6 +348,7 @@ final class StudyStore {
         let expected = lexeme.expectedAnswers(for: record.type).first ?? lexeme.lemma
         misses.append(Miss(
             lexemeId: lexeme.id,
+            cardType: record.type,
             prompt: lexeme.prompt(for: record.type),
             article: lexeme.gender,
             word: expected,
