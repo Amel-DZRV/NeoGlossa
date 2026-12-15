@@ -65,7 +65,7 @@ final class SummaryViewManager {
         switch miss.cardType {
         case .nounProduction:
             article = miss.article
-            word = withoutArticle(miss.word)
+            word = ArticleStripping.withoutArticle(miss.word)
             icon = Icon.nouns
         case .nounRecognition, .nounPlural:
             article = nil
@@ -85,14 +85,6 @@ final class SummaryViewManager {
             word: word, givenLine: "you said “\(miss.given)”",
             correctedLater: miss.correctedLater
         )
-    }
-
-    /// "der Termin" -> "Termin". Anything without a leading der/die/das is kept.
-    static func withoutArticle(_ text: String) -> String {
-        for article in ["der ", "die ", "das "] where text.hasPrefix(article) {
-            return String(text.dropFirst(article.count))
-        }
-        return text
     }
 
     var actions: SummaryActions {
