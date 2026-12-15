@@ -16,29 +16,42 @@ final class SummaryViewManager {
     init(store: StudyStore, navigation: Navigation) {
         self.store = store
         self.navigation = navigation
+        self.model = Self.makeModel(store: store)
     }
 
-    var model: SummaryModel {
+    /// Built once and on appear, never inside `body`.
+    private(set) var model: SummaryModel
+
+    func refresh() {
+        let fresh = Self.makeModel(store: store)
+        if fresh != model { model = fresh }
+    }
+
+    private static func makeModel(store: StudyStore) -> SummaryModel {
         let misses = store.uniqueMisses
+        let seen = store.cardsSeen
         let headline: String
         let subline: String
-        if store.cardsSeen == 0 {
+        if seen == 0 {
             headline = "Nothing due"
             subline = "No cards are due today, and the daily budget is already spent."
         } else if misses.isEmpty {
             headline = "Nothing missed"
-            subline = "All \(store.cardsSeen) answered on the first try."
+            subline = "\(seen) card\(seen == 1 ? "" : "s") seen"
         } else {
             headline = "\(misses.count) word\(misses.count == 1 ? "" : "s") missed"
-            subline = "Only the misses are listed. \(store.cardsSeen) cards seen."
+            subline = "\(seen) card\(seen == 1 ? "" : "s") seen"
         }
         return SummaryModel(
             headline: headline, subline: subline,
             misses: misses.map { miss in
-                let base = "you said “\(miss.given)”"
-                return .init(
-                    id: miss.lexemeId, prompt: miss.prompt, article: miss.article, word: miss.word,
-                    givenLine: miss.correctedLater ? base + " · second pass correct" : base
+                .init(
+                    id: miss.lexemeId, prompt: miss.prompt, article: miss.article,
+                    // A miss does not carry its card type. Verb prompts are the
+                    // English "to call"; a preposition's prompt is the German word.
+                    iconName: miss.prompt.hasPrefix("to ") ? Icon.verbs : Icon.preps,
+                    word: miss.word, givenLine: "you said “\(miss.given)”",
+                    correctedLater: miss.correctedLater
                 )
             }
         )
@@ -64,5 +77,6 @@ struct SummaryScreen: View {
 
     var body: some View {
         SummaryView(model: manager.model, actions: manager.actions)
+            .onAppear { manager.refresh() }
     }
 }
