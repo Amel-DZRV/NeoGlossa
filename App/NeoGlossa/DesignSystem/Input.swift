@@ -40,6 +40,11 @@ struct AnswerField: View {
             .submitLabel(.go)
             .onSubmit(onSubmit)
             .accessibilityLabel("Your answer")
+            // The board's <input> has the browser's default 2px padding, so the
+            // placeholder and the typed text start 2 further in than the
+            // field's own padding (3 on the iPad board, measured: 122 against
+            // 119 without it, 121 with 2).
+            .padding(.horizontal, Layout.pick(2, 3, k))
 
             Button(action: onMic) {
                 IconImage(systemName: Icon.mic, size: 22, padSize: 28)

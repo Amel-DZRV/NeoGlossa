@@ -360,7 +360,14 @@ struct NavCard: View {
     let title: String
     let subtitle: String
     let accessibilityLabel: String
+    /// Replaces the 76 / 96 minimum height (final points). The board's
+    /// card is a flex item that gives up a few points when its page is tight;
+    /// the screen passes the shortened height then.
+    var minHeight: CGFloat?
     let action: () -> Void
+
+    /// The card's drawn height when nothing squeezes it.
+    static func naturalHeight(k: CGFloat) -> CGFloat { Layout.pick(76, 96, k) }
 
     var body: some View {
         let radius = Layout.radius(Theme.Radius.card, k)
@@ -379,7 +386,7 @@ struct NavCard: View {
                 IconImage(systemName: Icon.forward, size: 20, padSize: 20, stroke: 2.2).foregroundStyle(Theme.secondary)
             }
             .padding(.horizontal, Layout.pick(16, 24, k))
-            .frame(maxWidth: .infinity, minHeight: Layout.pick(76, 96, k))
+            .frame(maxWidth: .infinity, minHeight: minHeight ?? Self.naturalHeight(k: k))
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: radius))
             .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(Theme.border, lineWidth: 1) }
             .contentShape(Rectangle())
