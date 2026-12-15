@@ -16,6 +16,8 @@ struct GrammarDetailView: View {
             header
             Text(model.subtitle)
                 .typeStyle(TypeScale.body.padded(19), color: Theme.secondary)
+                // The boards' line box (20 / 26).
+                .frame(minHeight: Layout.pick(20, 26, k))
                 .padding(.top, Layout.pick(2, 6, k))
             ScrollView {
                 VStack(spacing: Layout.pick(12, 20, k)) {
