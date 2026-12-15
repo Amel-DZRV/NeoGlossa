@@ -45,10 +45,11 @@ struct StudyProvider: TimelineProvider {
         completion(StudyEntry(date: now, presentation: WidgetPresentation(snapshot: snapshot, date: now)))
     }
 
-    /// One entry now and, while today is not studied, one at every whole hour
-    /// until local midnight so "N h left" counts down. The app reloads the
-    /// timeline after every answer; the refresh at midnight is the fallback
-    /// for a new day with the app closed.
+    /// One entry now, one at every whole hour until local midnight while
+    /// today is not studied (so "N h left" counts down), and one at midnight
+    /// itself so the day rolls over even if the reload comes late. The app
+    /// reloads the timeline after every answer; the reload at midnight is the
+    /// fallback for a new day with the app closed.
     func getTimeline(in context: Context, completion: @escaping (Timeline<StudyEntry>) -> Void) {
         let now = Date()
         let calendar = Calendar.current
@@ -68,6 +69,9 @@ struct StudyProvider: TimelineProvider {
                 ))
             }
         }
+        entries.append(StudyEntry(
+            date: midnight, presentation: WidgetPresentation(snapshot: snapshot, date: midnight, calendar: calendar)
+        ))
         completion(Timeline(entries: entries, policy: .after(midnight)))
     }
 }
