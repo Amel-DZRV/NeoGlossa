@@ -155,9 +155,8 @@ public struct FSRS: Sendable {
 
     /// Apply a review and return the card's new scheduler state.
     ///
-    /// The returned `due` date is *not* weekday-shifted; callers pass it
-    /// through `WeekdayShift` so the shift stays visible rather than buried in
-    /// the maths.
+    /// The returned `due` date is used as is: weekends are study days like
+    /// any other, so nothing rolls it forward.
     public func review(
         _ state: SchedulerState, rating: Rating, now: Date = Date()
     ) -> SchedulerState {

@@ -1,0 +1,4 @@
+NeoGlossa.xcodeproj/
+.build/
+DerivedData*/
+.worktrees/

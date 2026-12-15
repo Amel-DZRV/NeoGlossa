@@ -23,6 +23,11 @@ public struct Lexeme: Identifiable, Sendable, Equatable {
     public let partizipII: String?
     public let auxiliary: String?
     public let isIrregular: Bool
+    /// `er/sie/es` simple past: `rief` for anrufen, `fuhr` for fahren.
+    public var praeteritum3sg: String? = nil
+    /// The dataset's flag: the prefix splits off in a main clause (`ruft an`).
+    /// fernsehen and umziehen are flagged false in the data; this follows it.
+    public var isSeparable: Bool = false
 
     // prep_data
     public let governedCase: String?
@@ -42,7 +47,7 @@ public struct Lexeme: Identifiable, Sendable, Equatable {
                 [auxiliary == "haben" ? "hat \(partizipII)" : "ist \(partizipII)"]
             } else { [] }
         case .prepCase:
-            governedCase.map { [$0, "+ \($0)"] } ?? []
+            PrepCase(governedCase: governedCase).map { [$0.label] } ?? []
         }
     }
 
@@ -87,7 +92,7 @@ public final class Lexicon: @unchecked Sendable {
     private static let selectClause = """
         SELECT l.id, l.lemma, l.word, l.pos, l.cefr, l.glosses, l.exampleDE, l.exampleEN,
                n.gender, n.plural, n.pluralOnly,
-               v.partizipII, v.auxiliary, v.isIrregular,
+               v.partizipII, v.auxiliary, v.isIrregular, v.praeteritum3sg, v.isSeparable,
                p.governedCase
         FROM lexeme l
         LEFT JOIN noun_data n ON n.lexemeId = l.id
@@ -97,6 +102,9 @@ public final class Lexicon: @unchecked Sendable {
 
     /// Every lexeme that can produce at least one card, ordered A1 before A2.
     ///
+    /// The two genitive prepositions are left out: the card answers are
+    /// Akkusativ, Dativ and Two-way, so a genitive card could not be answered.
+    ///
     /// The level order is a hard gate, not a setting: A1 finishes entirely
     /// before any A2 word is introduced.
     public func allCardBearing() throws -> [Lexeme] {
@@ -104,7 +112,7 @@ public final class Lexicon: @unchecked Sendable {
             Self.selectClause + """
             \nWHERE l.pos = 'noun'
                OR (l.pos = 'verb' AND v.isIrregular = 1)
-               OR l.pos = 'preposition'
+               OR (l.pos = 'preposition' AND lower(p.governedCase) IN ('akkusativ', 'dativ', 'wechsel'))
             ORDER BY CASE l.cefr WHEN 'A1' THEN 0 ELSE 1 END, l.id
             """
         )
@@ -158,7 +166,9 @@ public final class Lexicon: @unchecked Sendable {
             partizipII: text(11),
             auxiliary: text(12),
             isIrregular: int(13) == 1,
-            governedCase: text(14)
+            praeteritum3sg: text(14),
+            isSeparable: int(15) == 1,
+            governedCase: text(16)
         )
     }
 }

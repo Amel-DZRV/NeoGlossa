@@ -57,6 +57,18 @@ public struct Grader: Sendable {
         return result(correct, expected: expected, given: normalise(given))
     }
 
+    /// Grade a preposition card: the tapped case against the lexicon's
+    /// governed case. There is no typing, so no normalisation applies. A
+    /// lexicon value outside the deck (genitiv) can never be matched.
+    public func gradePrepCase(tapped: PrepCase, governedCase: String?) -> GradeResult {
+        let expected = PrepCase(governedCase: governedCase)
+        return result(
+            expected == tapped,
+            expected: expected.map { [$0.label] } ?? [],
+            given: tapped.label
+        )
+    }
+
     private func stripInfinitive(_ text: String) -> String {
         text.hasPrefix("to ") ? String(text.dropFirst(3)) : text
     }

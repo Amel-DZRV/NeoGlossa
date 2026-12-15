@@ -13,7 +13,7 @@ struct SeededGenerator: RandomNumberGenerator {
     }
 }
 
-/// A weekday, so tests are never accidentally shifted by WeekdayShift.
+/// A fixed Monday, so date arithmetic in tests is easy to read.
 let monday: Date = {
     var components = DateComponents()
     components.year = 2026
@@ -27,4 +27,16 @@ func makeCard(_ lexemeId: Int, _ type: CardType, due: Date = monday) -> Card {
     var card = Card(lexemeId: lexemeId, type: type)
     card.scheduler.due = due
     return card
+}
+
+func makeLexeme(
+    _ id: Int, pos: String, cefr: String = "A1", lemma: String? = nil,
+    gender: String? = nil, governedCase: String? = nil, isIrregular: Bool = false
+) -> Lexeme {
+    Lexeme(
+        id: id, lemma: lemma ?? "word\(id)", word: lemma ?? "word\(id)", pos: pos, cefr: cefr,
+        glosses: ["gloss"], exampleDE: "", exampleEN: "",
+        gender: gender, plural: pos == "noun" ? "Words" : nil, pluralOnly: false,
+        partizipII: nil, auxiliary: nil, isIrregular: isIrregular, governedCase: governedCase
+    )
 }
