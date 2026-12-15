@@ -22,7 +22,7 @@ struct StudyEntry: TimelineEntry {
 }
 
 struct StudyProvider: TimelineProvider {
-    /// Shown in the gallery and until the app has written a snapshot.
+    /// Shown in the gallery and as the placeholder only.
     private static func sample(at date: Date) -> WidgetSnapshot {
         WidgetSnapshot(
             streakDays: 8, todayDone: false, dueToday: 46, dueTomorrow: 31,
@@ -30,8 +30,17 @@ struct StudyProvider: TimelineProvider {
         )
     }
 
+    /// What the widget shows until the app has written a snapshot: the risk
+    /// face with a 0 streak and 0 cards due, not made-up numbers.
+    private static func empty(at date: Date) -> WidgetSnapshot {
+        WidgetSnapshot(
+            streakDays: 0, todayDone: false, dueToday: 0, dueTomorrow: 0,
+            studiedWeekdays: Array(repeating: false, count: 7), generatedAt: date
+        )
+    }
+
     private static func snapshot(at date: Date) -> WidgetSnapshot {
-        WidgetSnapshotStore.read() ?? sample(at: date)
+        WidgetSnapshotStore.read() ?? empty(at: date)
     }
 
     func placeholder(in context: Context) -> StudyEntry {
@@ -45,10 +54,11 @@ struct StudyProvider: TimelineProvider {
         completion(StudyEntry(date: now, presentation: WidgetPresentation(snapshot: snapshot, date: now)))
     }
 
-    /// One entry now and, while today is not studied, one at every whole hour
-    /// until local midnight so "N h left" counts down. The app reloads the
-    /// timeline after every answer; the refresh at midnight is the fallback
-    /// for a new day with the app closed.
+    /// One entry now, one at every whole hour until local midnight while
+    /// today is not studied (so "N h left" counts down), and one at midnight
+    /// itself so the day rolls over even if the reload comes late. The app
+    /// reloads the timeline after every answer; the reload at midnight is the
+    /// fallback for a new day with the app closed.
     func getTimeline(in context: Context, completion: @escaping (Timeline<StudyEntry>) -> Void) {
         let now = Date()
         let calendar = Calendar.current
@@ -68,6 +78,9 @@ struct StudyProvider: TimelineProvider {
                 ))
             }
         }
+        entries.append(StudyEntry(
+            date: midnight, presentation: WidgetPresentation(snapshot: snapshot, date: midnight, calendar: calendar)
+        ))
         completion(Timeline(entries: entries, policy: .after(midnight)))
     }
 }
