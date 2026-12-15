@@ -1,6 +1,10 @@
 import SwiftUI
 import Observation
+import NeoGlossaCore
 
+/// Builds `ReviewModel` from the store, one card at a time, and turns taps
+/// into grading, voice input and navigation. The model is stored and rebuilt
+/// after each action, never recomputed per redraw.
 @Observable
 @MainActor
 final class ReviewViewManager {
@@ -10,42 +14,426 @@ final class ReviewViewManager {
         var finish: () -> Void = {}
     }
 
+    private(set) var model = ReviewModel()
+    private(set) var actions = ReviewActions.none
+
     private let store: StudyStore
     private let navigation: Navigation
+
+    // The card in hand. None of this is drawn directly; `rebuild()` turns it
+    // into the model.
+    @ObservationIgnored private var result: GradeResult?
+    @ObservationIgnored private var back: ReviewModel.Back?
+    @ObservationIgnored private var why: ReviewModel.Why?
+    @ObservationIgnored private var isWhyOpen = false
+    @ObservationIgnored private var shownAt = Date()
+
+    // Voice input. The recogniser is made on the first tap of the mic, so a
+    // screen that is built and dropped never opens an audio engine.
+    @ObservationIgnored private lazy var speech = SpeechRecognizer()
+    @ObservationIgnored private var voiceStarted = false
+    @ObservationIgnored private var voiceNotice: ReviewModel.Notice?
+    @ObservationIgnored private var heardWithoutArticle: String?
 
     init(store: StudyStore, navigation: Navigation) {
         self.store = store
         self.navigation = navigation
+        actions = ReviewActions(
+            close: { [weak self] in self?.close() },
+            submit: { [weak self] in self?.submit($0) },
+            toggleMic: { [weak self] in self?.toggleMic() },
+            tapArticle: { [weak self] in self?.tapArticle($0) },
+            tapCase: { [weak self] in self?.tapCase($0) },
+            rate: { [weak self] in self?.rate($0) },
+            openWhy: { [weak self] in self?.setWhy(open: true) },
+            closeWhy: { [weak self] in self?.setWhy(open: false) }
+        )
+        beginCard()
     }
 
-    var model: ReviewModel {
-        ReviewModel(total: store.queue.count, completed: store.position, inProgress: true)
+    // MARK: - Flow
+
+    /// Start the card at the head of the queue: its front, nothing typed.
+    private func beginCard() {
+        resetVoice()
+        result = nil
+        back = nil
+        why = nil
+        isWhyOpen = false
+        shownAt = Date()
+        rebuild()
     }
 
-    var actions: ReviewActions {
-        ReviewActions(close: { [self] in
-            store.endSession()
+    private func submit(_ text: String) {
+        guard result == nil, let graded = store.grade(text) else { return }
+        show(graded)
+    }
+
+    private func tapArticle(_ gender: Gender) {
+        guard let heard = heardWithoutArticle else { return }
+        submit("\(gender.rawValue) \(heard)")
+    }
+
+    private func tapCase(_ prepCase: PrepCase) {
+        guard result == nil, let graded = store.gradePrepCase(prepCase) else { return }
+        show(graded)
+    }
+
+    /// The answer is in: flip to the back.
+    private func show(_ graded: GradeResult) {
+        resetVoice()
+        result = graded
+        back = makeBack(graded)
+        rebuild()
+    }
+
+    private func rate(_ rating: Rating) {
+        guard let graded = result else { return }
+        // A right answer is rated Hard, Good or Easy; a wrong one is Again.
+        guard graded.isCorrect ? graded.offeredRatings.contains(rating) : rating == .again else { return }
+        let elapsed = Date().timeIntervalSince(shownAt)
+        if store.commit(rating: rating, result: graded, elapsed: elapsed) {
             navigation.finish()
-        })
+        } else {
+            beginCard()
+        }
     }
 
-    /// The last card was answered.
-    func finish() { navigation.finish() }
+    private func close() {
+        resetVoice()
+        store.endSession()
+        navigation.finish()
+    }
+
+    private func setWhy(open: Bool) {
+        isWhyOpen = open
+        rebuild()
+    }
+
+    // MARK: - Model
+
+    private func rebuild() {
+        guard let record = store.currentRecord, let lexeme = store.currentLexeme else {
+            model = ReviewModel(total: store.queue.count, completed: store.position)
+            return
+        }
+        let kind = Self.kind(of: record.type)
+        if let back {
+            model = ReviewModel(
+                total: store.queue.count, completed: store.position + 1, kind: kind,
+                face: .back(back), why: isWhyOpen ? whyModel(for: lexeme) : nil
+            )
+        } else {
+            model = ReviewModel(
+                total: store.queue.count, completed: store.position, kind: kind,
+                face: .front(makeFront(record.type, lexeme))
+            )
+        }
+    }
+
+    static func kind(of type: CardType) -> ReviewModel.Kind {
+        switch type {
+        case .nounProduction, .nounRecognition, .nounPlural: .noun
+        case .verbPartizip: .verb
+        case .prepCase: .preposition
+        }
+    }
+
+    // MARK: Front
+
+    private func makeFront(_ type: CardType, _ lexeme: Lexeme) -> ReviewModel.Front {
+        var front = ReviewModel.Front()
+        switch type {
+        case .nounProduction:
+            front.prompt = lexeme.prompt(for: type)
+            front.hint = "article + noun"
+        case .nounRecognition:
+            front.prompt = lexeme.prompt(for: type)
+            front.hint = "what does it mean?"
+        case .nounPlural:
+            front.prompt = lexeme.prompt(for: type)
+            front.hint = "the plural, with its article"
+        case .verbPartizip:
+            front.prompt = Self.infinitiveMeaning(lexeme.prompt(for: type))
+            front.hint = "helper + participle"
+        case .prepCase:
+            front.prompt = lexeme.prompt(for: type)
+            front.hint = "which case follows?"
+            front.isPrepPrompt = true
+        }
+
+        if type == .prepCase {
+            front.input = .caseTiles
+        } else if let heard = heardWithoutArticle {
+            front.input = .articleTiles(heard: heard)
+        } else {
+            front.input = .typed(.init(
+                isListening: voiceStarted && speech.state == .listening,
+                notice: voiceNotice,
+                focusesField: true
+            ))
+        }
+        return front
+    }
+
+    /// "call" becomes "to call"; "to get up" stays.
+    static func infinitiveMeaning(_ gloss: String) -> String {
+        gloss.hasPrefix("to ") ? gloss : "to \(gloss)"
+    }
+
+    // MARK: Back
+
+    private func makeBack(_ graded: GradeResult) -> ReviewModel.Back? {
+        guard let record = store.currentRecord, let lexeme = store.currentLexeme else { return nil }
+        let given = graded.given.isEmpty ? "nothing" : graded.given
+        var back = ReviewModel.Back()
+        back.isCorrect = graded.isCorrect
+        back.verdictDetail = graded.isCorrect ? "“\(given)”" : "you said “\(given)”"
+        back.example = lexeme.exampleDE.isEmpty
+            ? nil : .init(german: lexeme.exampleDE, english: lexeme.exampleEN)
+
+        switch record.type {
+        case .nounProduction, .nounRecognition, .nounPlural:
+            back.card = .noun(nounCard(record.type, lexeme))
+        case .verbPartizip:
+            back.card = .verb(Self.verbCard(lexeme, perfekt: lexeme.expectedAnswers(for: .verbPartizip).first))
+        case .prepCase:
+            back.card = .preposition(prepCard(lexeme))
+        }
+
+        if graded.isCorrect {
+            let previews = store.intervalPreviews()
+            back.grades = .rate([Rating.hard, .good, .easy].map { rating in
+                .init(
+                    rating: rating, title: Self.title(rating),
+                    interval: previews[rating].map(Self.intervalText) ?? ""
+                )
+            })
+        } else {
+            back.grades = .again(subline: "\(QueueBuilder.reinsertionOffset) cards from now")
+        }
+        return back
+    }
+
+    private func nounCard(_ type: CardType, _ lexeme: Lexeme) -> ReviewModel.NounCard {
+        var card = ReviewModel.NounCard()
+        // Every noun in the bundled lexicon carries a gender.
+        card.gender = Gender(article: lexeme.gender) ?? .der
+        card.noun = lexeme.word
+        card.hasWhy = store.explanation(for: lexeme.id) != nil
+        switch type {
+        case .nounRecognition:
+            card.answerLine = lexeme.glosses.prefix(3).joined(separator: ", ")
+        case .nounPlural:
+            card.answerLine = lexeme.expectedAnswers(for: type).first.map { "Plural: \($0)" }
+        default:
+            break
+        }
+        return card
+    }
+
+    /// Prefixes a separable verb can carry, longest first so "heraus" is not
+    /// read as "her" + "aus".
+    private static let separablePrefixes = [
+        "zusammen", "zurück", "vorbei", "weiter", "heraus", "hinaus", "herein", "hinein",
+        "herunter", "hinunter", "fest", "fern", "statt", "teil", "weg", "los", "her", "hin",
+        "aus", "auf", "ein", "mit", "nach", "vor", "bei", "ab", "an", "um", "zu",
+    ]
+
+    /// "an" for anrufen / angerufen: a separable verb's participle puts "ge"
+    /// between the prefix and the stem. Nil for anything else.
+    ///
+    /// The lexicon stores `isSeparable` and the Präteritum, but `Lexeme` does
+    /// not expose them yet, so this reads the same fact from the lemma and the
+    /// participle.
+    static func separablePrefix(lemma: String, partizipII: String?) -> String? {
+        guard let partizipII else { return nil }
+        return separablePrefixes.first {
+            lemma.hasPrefix($0) && lemma.count > $0.count && partizipII.hasPrefix($0 + "ge")
+        }
+    }
+
+    static func verbCard(_ lexeme: Lexeme, perfekt: String?) -> ReviewModel.VerbCard {
+        let prefix = separablePrefix(lemma: lexeme.lemma, partizipII: lexeme.partizipII)
+        var card = ReviewModel.VerbCard()
+        card.prefix = prefix
+        card.stem = prefix.map { String(lexeme.lemma.dropFirst($0.count)) } ?? lexeme.lemma
+        card.meaning = infinitiveMeaning(lexeme.glosses.first ?? lexeme.lemma)
+        if let perfekt { card.forms.append(.init(label: "Perfekt", value: perfekt)) }
+        return card
+    }
+
+    private func prepCard(_ lexeme: Lexeme) -> ReviewModel.PrepCard {
+        let governed = PrepCase(governedCase: lexeme.governedCase)
+        // Every preposition in the deck that takes the same case, the word
+        // itself first.
+        let group = store.catalogue
+            .filter { $0.pos == "preposition" && $0.governedCase?.lowercased() == lexeme.governedCase?.lowercased() }
+            .map(\.lemma)
+        let ordered = [lexeme.lemma] + group.filter { $0 != lexeme.lemma }
+        return ReviewModel.PrepCard(
+            word: lexeme.lemma,
+            caseTitle: governed?.label ?? "",
+            summary: Self.groupName(governed),
+            group: ordered.joined(separator: ", ")
+        )
+    }
+
+    static func groupName(_ prepCase: PrepCase?) -> String {
+        switch prepCase {
+        case .akkusativ: "Accusative-only"
+        case .dativ: "Dative-only"
+        case .twoWay: "Dative or accusative"
+        case nil: ""
+        }
+    }
+
+    static func title(_ rating: Rating) -> String {
+        switch rating {
+        case .again: "Again"
+        case .hard: "Hard"
+        case .good: "Good"
+        case .easy: "Easy"
+        }
+    }
+
+    /// An FSRS interval in days as the grade button shows it: "4 D", "2 M".
+    static func intervalText(days: Double) -> String {
+        if days < 30 { return "\(max(1, Int(days.rounded()))) D" }
+        if days < 365 { return "\(Int((days / 30).rounded())) M" }
+        return "\(Int((days / 365).rounded())) Y"
+    }
+
+    // MARK: Why?
+
+    private func whyModel(for lexeme: Lexeme) -> ReviewModel.Why? {
+        if let why { return why }
+        guard let explanation = store.explanation(for: lexeme.id),
+              let gender = Gender(article: explanation.gender) else { return nil }
+        let built = ReviewModel.Why(
+            word: lexeme.lemma, gender: gender, pattern: explanation.pattern,
+            examples: explanation.examples.compactMap { chip in
+                Gender(article: chip.article).map { .init(gender: $0, noun: chip.word) }
+            },
+            exceptions: explanation.exceptions.compactMap { chip in
+                Gender(article: chip.article).map { .init(gender: $0, noun: chip.word) }
+            }
+        )
+        why = built
+        return built
+    }
+
+    // MARK: - Voice
+
+    /// Only noun cards that are answered in German expect a spoken article,
+    /// so only they get the der / die / das fallback.
+    private var expectsArticle: Bool {
+        switch store.currentRecord?.type {
+        case .nounProduction, .nounPlural: true
+        default: false
+        }
+    }
+
+    private func toggleMic() {
+        guard result == nil, store.currentRecord?.type != .prepCase else { return }
+        if voiceStarted, speech.state == .listening {
+            speech.stopAndGrade(expectsArticle: expectsArticle)
+            syncVoice()
+            return
+        }
+        guard let lexeme = store.currentLexeme, let record = store.currentRecord else { return }
+        Task { @MainActor in
+            guard await speech.requestAuthorisation() else {
+                voiceNotice = .init(
+                    title: "Microphone is off",
+                    detail: "Turn it on in Settings, or type your answer."
+                )
+                rebuild()
+                return
+            }
+            // Bias the decoder toward the answer being drilled.
+            let expected = lexeme.expectedAnswers(for: record.type)
+            voiceStarted = true
+            voiceNotice = nil
+            speech.reset()
+            speech.start(
+                contextualStrings: expected + expected.flatMap { $0.split(separator: " ").map(String.init) },
+                expectsArticle: expectsArticle
+            )
+            syncVoice()
+            trackVoice()
+        }
+    }
+
+    /// Re-arms itself while the microphone is open: the recogniser changes
+    /// its partial transcript and its outcome on its own.
+    private func trackVoice() {
+        guard voiceStarted else { return }
+        withObservationTracking {
+            _ = speech.state
+            _ = speech.partial
+            _ = speech.outcome
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.voiceStarted else { return }
+                self.syncVoice()
+                self.trackVoice()
+            }
+        }
+    }
+
+    /// Turn what the recogniser did into the model: a live transcript, the
+    /// answer, the article fallback, or a notice.
+    private func syncVoice() {
+        guard voiceStarted, result == nil else { return }
+        switch speech.outcome {
+        case .transcript(let text)?:
+            finishVoice()
+            if text.isEmpty { voiceNotice = Self.notCaught } else { submit(text) }
+        case .articleMissing(let heard)?:
+            finishVoice()
+            if heard.isEmpty { voiceNotice = Self.notCaught } else { heardWithoutArticle = heard }
+        case .unavailable?:
+            finishVoice()
+            voiceNotice = .init(
+                title: "Microphone is off",
+                detail: "Voice answers are not available. Type your answer."
+            )
+        case nil:
+            voiceNotice = speech.state == .listening
+                ? .init(title: speech.partial.isEmpty ? "Listening…" : speech.partial) : nil
+        }
+        rebuild()
+    }
+
+    private static let notCaught = ReviewModel.Notice(
+        title: "Didn’t catch that",
+        detail: "Tap the mic to try again, or type your answer."
+    )
+
+    private func finishVoice() {
+        speech.reset()
+        voiceStarted = false
+        voiceNotice = nil
+    }
+
+    private func resetVoice() {
+        if voiceStarted { speech.reset() }
+        voiceStarted = false
+        voiceNotice = nil
+        heardWithoutArticle = nil
+    }
 }
 
 /// Owns the ViewManager for as long as Review is on screen.
 struct ReviewScreen: View {
-    private let store: StudyStore
     @State private var manager: ReviewViewManager
 
     init(store: StudyStore, navigation: ReviewViewManager.Navigation) {
-        self.store = store
         _manager = State(initialValue: ReviewViewManager(store: store, navigation: navigation))
     }
 
     var body: some View {
-        // The current implementation still reads the store directly. The
-        // review track replaces it with `ReviewView(model:actions:)`.
-        ReviewLegacyView(store: store, onFinished: manager.finish)
+        ReviewView(model: manager.model, actions: manager.actions)
     }
 }
