@@ -1,12 +1,14 @@
 import SwiftUI
 import Observation
+import NeoGlossaCore
 
 /// Every screen the app can show. Adding a screen means adding a case here
 /// and a branch in `RootView`; nothing else is shared.
 enum Route: Hashable {
     case home
     case settings
-    case sessionStart
+    /// Session start, seeded with the mode picked on Home.
+    case sessionStart(StudyMode)
     case review
     case summary
     case grammarList

@@ -8,7 +8,8 @@ import NeoGlossaCore
 final class HomeViewManager {
     /// Where Home can go. Wired once, in `RootView`.
     struct Navigation {
-        var start: () -> Void = {}
+        /// Called with the mode picked on Home, so Session start opens on it.
+        var start: (StudyMode) -> Void = { _ in }
         var openSettings: () -> Void = {}
         var openGrammar: () -> Void = {}
     }
@@ -56,7 +57,10 @@ final class HomeViewManager {
 
     var actions: HomeActions {
         HomeActions(
-            start: navigation.start,
+            start: { [weak self] in
+                guard let self else { return }
+                navigation.start(model.selectedMode)
+            },
             selectMode: { [weak self] in self?.select($0) },
             openSettings: navigation.openSettings,
             openGrammar: navigation.openGrammar
