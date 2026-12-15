@@ -73,7 +73,7 @@ public struct TypeStyle: Sendable {
         TypeStyle(
             self.size, weight, tracking: self.tracking, tabular: monospacedDigits,
             pad: size, padTracking: tracking ?? padTracking, lineHeight: self.lineHeight,
-            padLineHeight: lineHeight ?? self.lineHeight.map { ($0 / self.size * size).rounded() }
+            padLineHeight: lineHeight ?? self.padLineHeight.map { ($0 / self.padSize * size).rounded() }
         )
     }
 
