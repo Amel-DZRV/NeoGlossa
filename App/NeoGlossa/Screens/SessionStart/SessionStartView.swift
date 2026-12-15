@@ -67,7 +67,7 @@ struct SessionStartView: View {
                                 .typeStyle(TypeStyle(20, .extraBold, tabular: true, pad: 27, lineHeight: 26, padLineHeight: 35), color: Theme.ink)
                         }
                         .padding(.horizontal, Layout.pick(18, 24, k))
-                        .frame(height: Layout.pick(56, 76, k))
+                        .frame(minHeight: Layout.pick(56, 76, k))
                     }
                 }
             }

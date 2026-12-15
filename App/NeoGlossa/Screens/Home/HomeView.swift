@@ -61,7 +61,7 @@ struct HomeView: View {
                 .typeStyle(TypeScale.screenTitle, color: Theme.ink)
                 // The boards' line box (38 / 52); the font's own is taller on
                 // iPad and would push the gear and the card down.
-                .frame(height: Layout.pick(38, 52, k))
+                .frame(minHeight: Layout.pick(38, 52, k))
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
@@ -88,10 +88,10 @@ struct HomeView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12 * k) {
                     // Both texts sit in the board's line box (20 / 24).
                     Text(model.monthName).typeStyle(TypeScale.label, color: Theme.ink)
-                        .frame(height: Layout.pick(20, 24, k))
+                        .frame(minHeight: Layout.pick(20, 24, k))
                     Spacer(minLength: 0)
                     Text(model.streakText).typeStyle(TypeScale.secondary, color: Theme.secondary)
-                        .frame(height: Layout.pick(20, 24, k))
+                        .frame(minHeight: Layout.pick(20, 24, k))
                 }
                 StarCalendar(
                     days: StarCalendar.days(
@@ -109,7 +109,7 @@ struct HomeView: View {
         HStack(spacing: 12 * k) {
             Text("Study")
                 .typeStyle(TypeScale.sectionHeading, color: Theme.ink)
-                .frame(height: Layout.pick(26, 34, k))
+                .frame(minHeight: Layout.pick(26, 34, k))
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             if let chip = model.studyChip { Chip(chip) }

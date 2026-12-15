@@ -36,15 +36,15 @@ struct SummaryView: View {
             VStack(alignment: .leading, spacing: Layout.pick(4, 6, k)) {
                 Text("Session ended")
                     .typeStyle(TypeStyle(14, .bold, pad: 18), color: Theme.secondary)
-                    .frame(height: Layout.pick(20, 24, k), alignment: .leading)
+                    .frame(minHeight: Layout.pick(20, 24, k), alignment: .leading)
                 Text(model.headline)
                     .typeStyle(TypeScale.summaryTitle, color: Theme.ink)
-                    .frame(height: Layout.pick(42, 64, k), alignment: .leading)
+                    .frame(minHeight: Layout.pick(42, 64, k), alignment: .leading)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                 Text(model.subline)
                     .typeStyle(TypeScale.body, color: Theme.secondary)
-                    .frame(height: Layout.pick(20, 28, k), alignment: .leading)
+                    .frame(minHeight: Layout.pick(20, 28, k), alignment: .leading)
             }
             .padding(.top, Layout.pick(0, 24, k))
             .accessibilityElement(children: .combine)
@@ -94,7 +94,7 @@ struct SummaryView: View {
                 VStack(spacing: Layout.pick(6, 8, k)) {
                     Text(model.headline)
                         .typeStyle(TypeScale.summaryTitle, color: Theme.ink)
-                        .frame(height: Layout.pick(42, 64, k))
+                        .frame(minHeight: Layout.pick(42, 64, k))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     Text(model.subline)
@@ -124,13 +124,13 @@ private struct MissRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(miss.prompt)
                     .typeStyle(TypeScale.caption, color: Theme.secondary)
-                    .frame(height: Layout.pick(18, 22, k), alignment: .leading)
+                    .frame(minHeight: Layout.pick(18, 22, k), alignment: .leading)
                 Text(miss.word)
                     .typeStyle(TypeScale.summaryWord, color: Theme.ink)
-                    .frame(height: Layout.pick(28, 40, k), alignment: .leading)
+                    .frame(minHeight: Layout.pick(28, 40, k), alignment: .leading)
                 Text(miss.givenLine)
                     .typeStyle(TypeScale.caption, color: Theme.secondary)
-                    .frame(height: Layout.pick(18, 22, k), alignment: .leading)
+                    .frame(minHeight: Layout.pick(18, 22, k), alignment: .leading)
                 if miss.correctedLater {
                     SecondPassPill().padding(.top, Layout.pick(4, 6, k))
                 }
