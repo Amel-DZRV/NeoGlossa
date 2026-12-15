@@ -52,18 +52,23 @@ struct WidgetPresentation: Equatable {
     init(snapshot: WidgetSnapshot, date: Date, calendar: Calendar = .current) {
         let today = calendar.startOfDay(for: date)
         let written = calendar.startOfDay(for: snapshot.generatedAt)
-        // Whole days from the snapshot's day to `date`'s day. A clock that
-        // went backwards counts as fresh.
-        let daysOld = max(0, calendar.dateComponents([.day], from: written, to: today).day ?? 0)
+        // Whole days from the snapshot's day to `date`'s day. Negative when
+        // the snapshot is dated in the future (the clock went backwards): that
+        // is stale too, since nothing in it is known to hold for today. Today
+        // is not done, the streak and the week strip are reset, and only the
+        // due count is kept (an overdue card is still due).
+        let daysOld = calendar.dateComponents([.day], from: written, to: today).day ?? 0
         let fresh = daysOld == 0
+        let fromFuture = daysOld < 0
         let todayIndex = Self.weekdayIndex(of: today, calendar: calendar)
-        let sameWeek = Self.monday(of: snapshot.generatedAt, calendar: calendar) == Self.monday(of: date, calendar: calendar)
+        let sameWeek = !fromFuture
+            && Self.monday(of: snapshot.generatedAt, calendar: calendar) == Self.monday(of: date, calendar: calendar)
         let streakHolds = fresh || (snapshot.todayDone && daysOld == 1)
         self.init(
             streakDays: streakHolds ? snapshot.streakDays : 0,
             todayDone: fresh && snapshot.todayDone,
-            dueToday: fresh ? snapshot.dueToday : snapshot.dueToday + snapshot.dueTomorrow,
-            dueTomorrow: fresh ? snapshot.dueTomorrow : 0,
+            dueToday: fresh || fromFuture ? snapshot.dueToday : snapshot.dueToday + snapshot.dueTomorrow,
+            dueTomorrow: fresh || fromFuture ? snapshot.dueTomorrow : 0,
             studiedWeekdays: sameWeek ? snapshot.studiedWeekdays : Array(repeating: false, count: 7),
             todayIndex: todayIndex,
             hoursLeft: Self.hoursLeft(at: date, calendar: calendar)
