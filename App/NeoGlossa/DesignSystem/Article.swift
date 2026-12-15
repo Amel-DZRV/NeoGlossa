@@ -43,8 +43,8 @@ struct LineCue: View {
                 Rectangle().fill(color).frame(height: stripe)
             }
         case .dashed:
-            DashedLine()
-                .stroke(color, style: StrokeStyle(lineWidth: base, dash: [base * 2, base * 1.5]))
+            DashedLine(thickness: base)
+                .fill(color)
                 .frame(height: base)
         default:
             Rectangle().fill(color).frame(height: base)
@@ -52,11 +52,36 @@ struct LineCue: View {
     }
 }
 
-private struct DashedLine: Shape {
+/// A dashed line whose whole dashes fill the width, like the boards'
+/// (Chrome) dashed border: the first dash starts at the left edge and the last
+/// ends at the right edge. The dash stays at the board's length (6pt up to a
+/// 3pt line, twice the thickness above) and the gaps absorb the rest; the
+/// number of dashes is whatever puts the gaps nearest half a dash. The boards
+/// show 6 dashes on the 32pt iPhone tile, 9 on the 46pt iPad tile, 4 on the
+/// Why? chips and the 20pt summary tile, 3 on the Nouns tile pills.
+struct DashedLine: Shape {
+    let thickness: CGFloat
+
+    /// Dash length and gap that fill `width` with whole dashes.
+    static func pattern(width: CGFloat, thickness: CGFloat) -> (count: Int, dash: CGFloat, gap: CGFloat) {
+        guard width > 0 else { return (0, 0, 0) }
+        let dash = max(2 * thickness, 6)
+        let target = dash / 2
+        let minimum = dash / 4
+        guard width > dash + minimum else { return (1, width, 0) }
+        var count = Int(((width + target) / (dash + target)).rounded())
+        count = max(1, min(count, Int(((width + minimum) / (dash + minimum)).rounded(.down))))
+        guard count > 1 else { return (1, min(dash, width), 0) }
+        return (count, dash, (width - CGFloat(count) * dash) / CGFloat(count - 1))
+    }
+
     func path(in rect: CGRect) -> Path {
+        let (count, dash, gap) = Self.pattern(width: rect.width, thickness: thickness)
         var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        for index in 0..<count {
+            let x = rect.minX + CGFloat(index) * (dash + gap)
+            path.addRect(CGRect(x: x, y: rect.minY, width: dash, height: rect.height))
+        }
         return path
     }
 }
@@ -120,8 +145,11 @@ struct ArticleText: View {
 
     var body: some View {
         let lines = Self.lineHeights(for: size)
+        // Only the answer tile (32) and the hero (64) carry -0.03em in the
+        // boards; the pills, chips and summary tile have none, and the width
+        // of the text is the width of its cue.
         let style = TypeStyle(
-            size, .extraBold, tracking: -0.03, pad: Self.padSize(for: size),
+            size, .extraBold, tracking: size >= 30 ? -0.03 : 0, pad: Self.padSize(for: size),
             lineHeight: lines.phone, padLineHeight: lines.pad
         )
         let color = gender?.text ?? Theme.ink
