@@ -194,7 +194,9 @@ struct GrammarDetailView: View {
             if let note = forms.note {
                 Text(note)
                     .typeStyle(TypeStyle(13, .medium, pad: 15), color: Theme.secondary)
-                    .frame(minHeight: Layout.pick(18, 20, k), alignment: .topLeading)
+                    // The board's line box (18 / 20) with the text centred in
+                    // it, so the note sits 12pt under the last row.
+                    .frame(minHeight: Layout.pick(18, 20, k), alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
