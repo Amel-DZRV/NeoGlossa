@@ -16,15 +16,19 @@ final class SessionStartViewManager {
     private let store: StudyStore
     private let navigation: Navigation
     private var mode: StudyMode = .mixed
+    /// Built by `refresh()` on appear and after a mode change, never per `body`
+    /// evaluation (one `sessionPlan` fetch each time).
+    private(set) var model = SessionStartModel()
 
     init(store: StudyStore, navigation: Navigation) {
         self.store = store
         self.navigation = navigation
     }
 
-    var model: SessionStartModel {
+    /// Rebuild the model from the store's plan for the current mode.
+    func refresh() {
         let plan = store.sessionPlan(for: mode)
-        return SessionStartModel(
+        model = SessionStartModel(
             mode: mode, total: plan.total, newCount: plan.newCount, dueCount: plan.dueCount,
             nouns: plan.nouns, verbs: plan.verbs, prepositions: plan.prepositions,
             estimatedMinutes: plan.estimatedMinutes, isStudyAhead: plan.isStudyAhead
@@ -33,7 +37,10 @@ final class SessionStartViewManager {
 
     var actions: SessionStartActions {
         SessionStartActions(
-            selectMode: { [self] in mode = $0 },
+            selectMode: { [self] in
+                mode = $0
+                refresh()
+            },
             begin: { [self] in
                 store.startSession(mode: mode)
                 navigation.begin(store.queue.isEmpty)
@@ -53,5 +60,6 @@ struct SessionStartScreen: View {
 
     var body: some View {
         SessionStartView(model: manager.model, actions: manager.actions)
+            .onAppear { manager.refresh() }
     }
 }
