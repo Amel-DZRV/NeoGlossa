@@ -35,7 +35,12 @@ struct HomeView: View {
                     )
                     .padding(.top, Layout.pick(12, 16, k))
                 }
-                .padding(.bottom, Layout.pick(16, 24, k))
+                // The boards keep at least 16 / 24 above Start, but the first-run
+                // and done states are 3pt taller than the 844pt board has room
+                // for (the board squashes Grammar there). The scroll view fills
+                // the space above Start, so the gap is whatever is left over;
+                // this is only the floor, low enough that nothing scrolls.
+                .padding(.bottom, Layout.pick(8, 24, k))
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
@@ -108,6 +113,10 @@ struct HomeView: View {
             Spacer(minLength: 0)
             if let chip = model.studyChip { Chip(chip) }
         }
+        // The board's chip has a 20 / 24 line box (30 / 36 tall with its
+        // padding); Chip's text is shorter, so hold the row at the board's
+        // height when the chip is there.
+        .frame(minHeight: model.studyChip == nil ? nil : Layout.pick(30, 36, k))
         .padding(.top, Layout.pick(20, 40, k))
         .padding(.bottom, Layout.pick(10, 16, k))
     }
