@@ -27,7 +27,7 @@ struct WidgetPresentation: Equatable {
     var studiedWeekdays: [Bool]
     /// Index into `studiedWeekdays` of today (0 = Monday).
     var todayIndex: Int
-    /// Whole hours until local midnight.
+    /// Hours until local midnight, rounded up.
     var hoursLeft: Int
 
     init(
@@ -44,29 +44,38 @@ struct WidgetPresentation: Equatable {
     }
 
     /// The stored snapshot as it reads at `date`. A snapshot written on an
-    /// earlier day is stale: today is not studied yet, what was due tomorrow
-    /// is due now, and a new week starts with an empty strip.
+    /// earlier day is stale: today is not studied yet, whatever was still due
+    /// (today's remainder plus what was due tomorrow) is due now, and a new
+    /// week starts with an empty strip. The streak survives one unstudied
+    /// day only while the snapshot's own day was studied: the store counts a
+    /// streak through today when it is done, through yesterday when it is not.
     init(snapshot: WidgetSnapshot, date: Date, calendar: Calendar = .current) {
         let today = calendar.startOfDay(for: date)
-        let sameDay = calendar.startOfDay(for: snapshot.generatedAt) == today
+        let written = calendar.startOfDay(for: snapshot.generatedAt)
+        // Whole days from the snapshot's day to `date`'s day. A clock that
+        // went backwards counts as fresh.
+        let daysOld = max(0, calendar.dateComponents([.day], from: written, to: today).day ?? 0)
+        let fresh = daysOld == 0
         let todayIndex = Self.weekdayIndex(of: today, calendar: calendar)
         let sameWeek = Self.monday(of: snapshot.generatedAt, calendar: calendar) == Self.monday(of: date, calendar: calendar)
+        let streakHolds = fresh || (snapshot.todayDone && daysOld == 1)
         self.init(
-            streakDays: snapshot.streakDays,
-            todayDone: sameDay && snapshot.todayDone,
-            dueToday: sameDay ? snapshot.dueToday : snapshot.dueTomorrow,
-            dueTomorrow: sameDay ? snapshot.dueTomorrow : 0,
+            streakDays: streakHolds ? snapshot.streakDays : 0,
+            todayDone: fresh && snapshot.todayDone,
+            dueToday: fresh ? snapshot.dueToday : snapshot.dueToday + snapshot.dueTomorrow,
+            dueTomorrow: fresh ? snapshot.dueTomorrow : 0,
             studiedWeekdays: sameWeek ? snapshot.studiedWeekdays : Array(repeating: false, count: 7),
             todayIndex: todayIndex,
             hoursLeft: Self.hoursLeft(at: date, calendar: calendar)
         )
     }
 
-    /// Whole hours until the next local midnight, never below 1 so the
-    /// last hour reads "1 h left".
+    /// Hours until the next local midnight, rounded up and never below 1, so
+    /// the last hour reads "1 h left" and a whole-hour entry (18:00) reads
+    /// exactly what is left (6).
     static func hoursLeft(at date: Date, calendar: Calendar = .current) -> Int {
         guard let midnight = midnight(after: date, calendar: calendar) else { return 1 }
-        return max(1, Int(midnight.timeIntervalSince(date) / 3600))
+        return max(1, Int((midnight.timeIntervalSince(date) / 3600).rounded(.up)))
     }
 
     static func midnight(after date: Date, calendar: Calendar = .current) -> Date? {
@@ -87,7 +96,9 @@ struct WidgetPresentation: Equatable {
         if todayDone {
             return "Done for today. \(streakDays) day streak. Tomorrow: \(dueTomorrow) due."
         }
-        return "\(streakDays) day streak. Ends tonight, \(hoursLeft) hours left. \(dueToday) cards due."
+        let hours = hoursLeft == 1 ? "1 hour left" : "\(hoursLeft) hours left"
+        let cards = dueToday == 1 ? "1 card due" : "\(dueToday) cards due"
+        return "\(streakDays) day streak. Ends tonight, \(hours). \(cards)."
     }
 }
 
