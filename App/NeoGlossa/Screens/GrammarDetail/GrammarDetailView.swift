@@ -66,24 +66,23 @@ struct GrammarDetailView: View {
 
     // MARK: - Cards
 
-    /// The board's card: white, 1pt border, 16 x 14 (24 on iPad) padding
-    /// measured inside the border, so +1 here because `SurfaceCard` draws its
-    /// border over the padding box.
+    /// The board's card: white, 1pt border outside the padding (16 x 14 on
+    /// iPhone, 24 on iPad), radius 24 / 28. `SurfaceCard` has one padding for
+    /// all sides and maps 24 to 32 on iPad, so the card is built on
+    /// `borderedSurface` directly.
     private func card<Content: View>(
         _ heading: String, @ViewBuilder content: () -> Content
     ) -> some View {
-        SurfaceCard(padding: 0, padPadding: 0) {
-            VStack(alignment: .leading, spacing: Layout.pick(12, 16, k)) {
-                Text(heading)
-                    .typeStyle(TypeScale.groupHeading, color: Theme.ink)
-                    .frame(height: Layout.pick(22, 26, k))
-                    .accessibilityAddTraits(.isHeader)
-                content()
-            }
-            .padding(.horizontal, Layout.pick(15, 25, k))
-            .padding(.vertical, Layout.pick(17, 25, k))
-            .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: Layout.pick(12, 16, k)) {
+            Text(heading)
+                .typeStyle(TypeScale.groupHeading, color: Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            content()
         }
+        .padding(.horizontal, Layout.pick(14, 24, k))
+        .padding(.vertical, Layout.pick(16, 24, k))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .borderedSurface(radius: Layout.pick(24, 28, k))
     }
 
     private var ruleCard: some View {
@@ -119,23 +118,30 @@ struct GrammarDetailView: View {
     }
 
     private func diagramChip(_ chip: GrammarContent.DiagramChip) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.icon, k))
+        let radius = Layout.radius(Theme.Radius.icon, k)
         return Text(chip.text)
             .typeStyle(TypeStyle(16, .extraBold, pad: 20), color: chip.style == .key ? Theme.onPrimary : Theme.ink)
             // Never truncated: the roles under the chips give way instead.
             .fixedSize()
             .frame(height: Layout.pick(22, 26, k))
-            // +1: the board's border sits outside its padding.
-            .padding(.vertical, Layout.pick(9, 11, k))
-            .padding(.horizontal, Layout.pick(13, 17, k))
-            .background(fill(chip.style), in: shape)
+            .padding(.vertical, Layout.pick(8, 10, k))
+            .padding(.horizontal, Layout.pick(12, 16, k))
+            .borderedSurface(radius: radius, fill: fill(chip.style), border: border(chip.style))
             .overlay {
-                switch chip.style {
-                case .plain: shape.strokeBorder(Theme.border, lineWidth: 1)
-                case .key: shape.strokeBorder(Theme.primary, lineWidth: 1)
-                case .last: shape.strokeBorder(Theme.starOutline, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                if chip.style == .last {
+                    RoundedRectangle(cornerRadius: radius)
+                        .strokeBorder(Theme.starOutline, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
                 }
             }
+    }
+
+    private func border(_ style: GrammarContent.DiagramChip.Style) -> Color {
+        switch style {
+        case .plain: Theme.border
+        case .key: Theme.primary
+        // Drawn dashed over the chip instead.
+        case .last: .clear
+        }
     }
 
     private func fill(_ style: GrammarContent.DiagramChip.Style) -> Color {
