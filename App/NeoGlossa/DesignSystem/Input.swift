@@ -119,12 +119,15 @@ struct ListRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Layout.pick(12, 14, k)) {
+                // Line boxes 22 + 18 (iPad 26 + 20); the detail wraps rather than
+                // truncating next to the tag and chevron.
                 VStack(alignment: .leading, spacing: Layout.pick(1, 2, k)) {
                     Text(title).typeStyle(TypeScale.rowTitle, color: Theme.ink)
                     if let detail {
                         Text(detail).typeStyle(TypeScale.listDetail, color: Theme.secondary)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if let level { LevelTag(level) }
                 IconImage(systemName: Icon.forward, size: 18, padSize: 22).foregroundStyle(Theme.chevron)

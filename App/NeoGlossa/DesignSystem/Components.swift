@@ -445,7 +445,8 @@ struct EmptyState: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, Layout.pick(8, 11, k))
             Text(message)
-                .typeStyle(TypeScale.body, color: Theme.secondary)
+                // The board's message line box is 22 (iPad 30), not the body's 20 (28).
+                .typeStyle(TypeScale.body.withLineHeight(22, pad: 30), color: Theme.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: Layout.pick(280, 378, k))
             Button(action: action) {
