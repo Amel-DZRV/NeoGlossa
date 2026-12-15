@@ -130,8 +130,7 @@ private struct VerbAnswerCard: View {
     }
 
     private var forms: some View {
-        let shape = RoundedRectangle(cornerRadius: Layout.pick(22, 30, k))
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             ForEach(Array(verb.forms.enumerated()), id: \.offset) { index, form in
                 if index > 0 { CardDivider() }
                 HStack(spacing: Layout.pick(12, 16, k)) {
@@ -144,9 +143,8 @@ private struct VerbAnswerCard: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .background(Theme.surface, in: shape)
-        .overlay { shape.strokeBorder(Theme.border, lineWidth: 1) }
-        .clipShape(shape)
+        // The 1pt border sits outside the rows, as on the board: rows keep 46.
+        .borderedSurface(radius: Layout.pick(22, 30, k))
     }
 }
 
