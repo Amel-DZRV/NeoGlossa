@@ -9,6 +9,8 @@ struct SummaryView: View {
     var actions: SummaryActions = .none
 
     @State private var copied = false
+    /// Counts copies so the reset task restarts when the list is copied again.
+    @State private var copyCount = 0
 
     var body: some View {
         Group {
@@ -17,6 +19,14 @@ struct SummaryView: View {
         .pageFrame(column: true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.bg.ignoresSafeArea())
+        // "Copied" goes back to "Copy list" after 2 s. The task is cancelled
+        // with the view or by the next copy, and never starts without one.
+        .task(id: copyCount) {
+            guard copyCount > 0 else { return }
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            copied = false
+        }
     }
 
     // MARK: Missed
@@ -58,6 +68,7 @@ struct SummaryView: View {
                 ) {
                     actions.copyList()
                     copied = true
+                    copyCount += 1
                 }
                 PrimaryButton("Back to home", height: .tall, action: actions.backToHome)
             }
@@ -69,11 +80,15 @@ struct SummaryView: View {
     private var clean: some View {
         VStack(spacing: 0) {
             VStack(spacing: Layout.pick(18, 28, k)) {
-                IconImage(systemName: Icon.check, size: 44, padSize: 64, weight: .heavy)
-                    .foregroundStyle(Theme.primary)
+                // Left early: no success check, a neutral cross in ink on the track colour.
+                IconImage(
+                    systemName: model.quitEarly ? Icon.cross : Icon.check,
+                    size: 44, padSize: 64, weight: .heavy
+                )
+                    .foregroundStyle(model.quitEarly ? Theme.secondary : Theme.primary)
                     .frame(width: Layout.pick(104, 152, k), height: Layout.pick(104, 152, k))
                     .background(
-                        Theme.chip,
+                        model.quitEarly ? Theme.track : Theme.chip,
                         in: RoundedRectangle(cornerRadius: Layout.pick(36, 52, k))
                     )
                 VStack(spacing: Layout.pick(6, 8, k)) {
@@ -152,7 +167,7 @@ private struct MissRow: View {
     }
 }
 
-/// "✓ Right on second pass": 12 / 800 (iPad 15), padding 3 x 10 / 8 (iPad 4 x 14 / 10).
+/// "✓ Right on second pass": 12 / 800 on a 16 line (iPad 15 on 20), padding 3 x 10 / 8 (iPad 4 x 14 / 10).
 private struct SecondPassPill: View {
     @Environment(\.layoutScale) private var k
 
@@ -160,7 +175,7 @@ private struct SecondPassPill: View {
         HStack(spacing: Layout.pick(4, 6, k)) {
             IconImage(systemName: Icon.check, size: 14, padSize: 16, weight: .heavy)
             Text("Right on second pass")
-                .typeStyle(TypeStyle(12, .extraBold, pad: 15))
+                .typeStyle(TypeStyle(12, .extraBold, pad: 15, lineHeight: 16, padLineHeight: 20))
         }
         .foregroundStyle(Theme.primary)
         .padding(.leading, Layout.pick(8, 10, k))

@@ -11,7 +11,7 @@ struct SessionStartView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                IconButton(Icon.back, label: "Back", action: actions.back)
+                IconButton(Icon.back, label: "Back", size: .large, action: actions.back)
                 Spacer(minLength: 0)
             }
             summary
@@ -29,16 +29,15 @@ struct SessionStartView: View {
 
     private var summary: some View {
         VStack(spacing: Layout.pick(8, 11, k)) {
-            Chip(model.modeLabel, style: .soft, size: .card)
+            Chip(model.modeLabel, style: .soft, size: .mode)
             Text("\(model.total)")
                 .typeStyle(TypeScale.sessionCount, color: Theme.ink)
                 .lineLimit(1)
-                .frame(height: Layout.pick(104, 140, k))
                 .padding(.top, Layout.pick(14, 19, k))
             Text(model.isStudyAhead ? "cards ahead" : "cards today")
-                .typeStyle(TypeStyle(20, .bold, pad: 27), color: Theme.ink)
+                .typeStyle(TypeStyle(20, .bold, pad: 27, lineHeight: 26, padLineHeight: 35), color: Theme.ink)
             Text(detail)
-                .typeStyle(TypeStyle(15, .medium, pad: 20), color: Theme.secondary)
+                .typeStyle(TypeStyle(15, .medium, pad: 20, lineHeight: 20, padLineHeight: 27), color: Theme.secondary)
         }
         .multilineTextAlignment(.center)
     }
@@ -62,10 +61,10 @@ struct SessionStartView: View {
                     ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                         if index > 0 { CardDivider() }
                         HStack {
-                            Text(row.title).typeStyle(TypeStyle(17, .bold, pad: 23), color: Theme.ink)
+                            Text(row.title).typeStyle(TypeStyle(17, .bold, pad: 23, lineHeight: 24, padLineHeight: 32), color: Theme.ink)
                             Spacer(minLength: 0)
                             Text("\(row.count)")
-                                .typeStyle(TypeStyle(20, .extraBold, tabular: true, pad: 27), color: Theme.ink)
+                                .typeStyle(TypeStyle(20, .extraBold, tabular: true, pad: 27, lineHeight: 26, padLineHeight: 35), color: Theme.ink)
                         }
                         .padding(.horizontal, Layout.pick(18, 24, k))
                         .frame(height: Layout.pick(56, 76, k))
