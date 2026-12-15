@@ -23,6 +23,13 @@ enum SummaryFixtures {
             return AnyView(SummaryView(model: SummaryModel(
                 headline: "Nothing missed", subline: "12 cards seen"
             )))
+        case "quit":
+            // Undrawn: the clean layout with a neutral icon chip.
+            return AnyView(SummaryView(model: SummaryModel(
+                headline: "Session ended",
+                subline: "You left before answering a card.",
+                quitEarly: true
+            )))
         default: return nil
         }
     }
