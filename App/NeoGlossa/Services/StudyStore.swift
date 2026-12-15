@@ -89,28 +89,6 @@ final class StudyStore {
 
     // MARK: - Home screen figures
 
-    var learnedCount: Int {
-        (try? context.fetchCount(
-            FetchDescriptor<CardRecord>(
-                predicate: #Predicate { $0.stability > 21 }
-            )
-        )) ?? 0
-    }
-
-    var totalWordCount: Int { catalogue.count }
-
-    var dueTodayCount: Int {
-        let end = calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: Date())!)
-        let active = CardAvailability.active.rawValue
-        return (try? context.fetchCount(
-            FetchDescriptor<CardRecord>(
-                predicate: #Predicate { $0.due < end && $0.availabilityRaw == active }
-            )
-        )) ?? 0
-    }
-
-    var streak: Int { meta().streak(calendar: calendar) }
-
     /// Everything Home shows besides the per-mode counts: level progress,
     /// the month calendar, the streak and whether this is the first run.
     func homeStats(now: Date = Date()) -> HomeStats {
