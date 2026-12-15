@@ -11,19 +11,32 @@ final class GrammarListViewManager {
     }
 
     private let navigation: Navigation
+    private let content: GrammarContent
 
-    init(navigation: Navigation) {
+    /// The cached list for the current query and filter; rebuilt only when
+    /// one of them changes (36 topics, so a keystroke is cheap).
+    private(set) var model: GrammarListModel
+
+    init(navigation: Navigation, content: GrammarContent = .bundled) {
         self.navigation = navigation
-    }
-
-    /// Grammar content is not in the domain layer yet, so there is one
-    /// stand-in topic to make the list -> page -> back path walkable.
-    var model: GrammarListModel {
-        GrammarListModel(topics: [.init(id: "placeholder", title: "Placeholder topic")])
+        self.content = content
+        model = GrammarListModel.make(content: content, query: "", filter: .all)
     }
 
     var actions: GrammarListActions {
-        GrammarListActions(openTopic: navigation.openTopic, back: navigation.back)
+        GrammarListActions(
+            setQuery: { [weak self] in self?.update(query: $0) },
+            setFilter: { [weak self] in self?.update(filter: $0) },
+            clearSearch: { [weak self] in self?.update(query: "") },
+            openTopic: navigation.openTopic,
+            back: navigation.back
+        )
+    }
+
+    private func update(query: String? = nil, filter: GrammarListModel.Filter? = nil) {
+        model = GrammarListModel.make(
+            content: content, query: query ?? model.query, filter: filter ?? model.filter
+        )
     }
 }
 

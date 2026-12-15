@@ -9,16 +9,14 @@ final class GrammarDetailViewManager {
         var back: () -> Void = {}
     }
 
-    private let topicID: String
     private let navigation: Navigation
 
-    init(topicID: String, navigation: Navigation) {
-        self.topicID = topicID
-        self.navigation = navigation
-    }
+    /// Built once from the grammar file; the page has no state to refresh.
+    let model: GrammarDetailModel
 
-    var model: GrammarDetailModel {
-        GrammarDetailModel(topicID: topicID, title: "Placeholder topic")
+    init(topicID: String, navigation: Navigation, content: GrammarContent = .bundled) {
+        self.navigation = navigation
+        model = GrammarDetailModel.make(content: content, topicID: topicID)
     }
 
     var actions: GrammarDetailActions {
