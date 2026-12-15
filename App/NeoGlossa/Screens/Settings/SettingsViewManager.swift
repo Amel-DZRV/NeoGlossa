@@ -12,18 +12,26 @@ final class SettingsViewManager {
     private let store: StudyStore
     private let navigation: Navigation
 
+    /// Read from the store on creation and after each change, never per redraw.
+    private(set) var model: SettingsModel
+
     init(store: StudyStore, navigation: Navigation) {
         self.store = store
         self.navigation = navigation
+        model = Self.read(store)
     }
 
-    var model: SettingsModel {
+    private static func read(_ store: StudyStore) -> SettingsModel {
         SettingsModel(dailyMinutes: store.dailyMinutes, newWordsPerDay: store.newWordsPerDay)
     }
 
     var actions: SettingsActions {
         SettingsActions(
-            setMinutes: { [store] in store.dailyMinutes = $0 },
+            setMinutes: { [weak self] minutes in
+                guard let self else { return }
+                store.dailyMinutes = minutes
+                model = Self.read(store)
+            },
             done: navigation.done
         )
     }

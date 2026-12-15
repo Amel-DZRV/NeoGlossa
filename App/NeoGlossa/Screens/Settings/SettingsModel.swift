@@ -2,7 +2,7 @@
 struct SettingsModel: Equatable {
     /// Daily study minutes, 10...120 in steps of 5.
     var dailyMinutes = 45
-    /// Words introduced per day, derived from the minutes.
+    /// Words introduced per day, worked out from the minutes by the store. Read-only.
     var newWordsPerDay = 8
 }
 
