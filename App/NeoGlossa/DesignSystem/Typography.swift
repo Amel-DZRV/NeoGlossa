@@ -97,12 +97,6 @@ public struct TypeStyle: Sendable {
     /// The CSS line box in points on this device class, if the role has one.
     public func lineHeightPoints(scale: CGFloat) -> CGFloat? { scale > 1 ? padLineHeight : lineHeight }
 
-    /// The font's own line height at this size: what `Text` uses when no
-    /// line box is set.
-    public func naturalLineHeight(scale: CGFloat) -> CGFloat {
-        UIFont(name: weight.postScriptName, size: points(scale: scale))?.lineHeight ?? points(scale: scale) * 1.26
-    }
-
     /// The font on this device class (1 on iPhone, anything above 1 on iPad).
     /// Display sizes are fixed so a large Dynamic Type setting cannot push a
     /// 104pt count off screen; text sizes follow Dynamic Type.
@@ -215,8 +209,7 @@ public enum FontRegistry {
 
 private struct TypeStyleModifier: ViewModifier {
     @Environment(\.layoutScale) private var k
-    /// How far Dynamic Type has scaled text: the line box scales with it.
-    @ScaledMetric(relativeTo: .body) private var dynamicScale: CGFloat = 1
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let style: TypeStyle
 
     func body(content: Content) -> some View {
@@ -224,17 +217,82 @@ private struct TypeStyleModifier: ViewModifier {
             .font(style.font(scale: k))
             .tracking(style.trackingPoints(scale: k))
         if let box = style.lineHeightPoints(scale: k) {
-            // CSS line box: the extra over the font's own line is split above
-            // and below, so a one-line text is exactly `box` tall and n lines
-            // are n x `box`.
-            let scale = style.isFixedSize(scale: k) ? 1 : dynamicScale
-            let extra = (box - style.naturalLineHeight(scale: k)) * scale
+            let line = style.lineBox(scale: k, box: box, contentSize: dynamicTypeSize.contentSizeCategory)
+            // A CSS line box: every line is exactly `box` tall (a single line
+            // too, and a text taller or shorter than the font's own line), with
+            // the half-leading above the first and below the last line. The
+            // exact line height pins each line's height; it keeps the baseline
+            // one em from the top of the box, so the text is moved down by the
+            // offset to sit where CSS puts it. Top and bottom padding that
+            // cancel move the text and its baselines without changing the
+            // height (an `.offset` would leave baseline alignment behind).
+            // Padding and `lineSpacing` could not do this: SwiftUI clamps a
+            // negative line spacing (box shorter than the font's line), and it
+            // lays a font's line out rounded up to the pixel grid (25.2 is
+            // 25.5 on a 2x screen), which made padding from `UIFont.lineHeight`
+            // 0.3pt too tall per line.
             styled
-                .lineSpacing(extra)
-                .padding(.vertical, extra / 2)
+                .lineHeight(.exact(points: line.box))
+                .padding(.top, line.offset)
+                .padding(.bottom, -line.offset)
         } else {
             styled
         }
+    }
+}
+
+private extension DynamicTypeSize {
+    /// The UIKit category, for `UIFontMetrics` (the scaling `Font.custom` uses).
+    var contentSizeCategory: UIContentSizeCategory {
+        switch self {
+        case .xSmall: .extraSmall
+        case .small: .small
+        case .medium: .medium
+        case .large: .large
+        case .xLarge: .extraLarge
+        case .xxLarge: .extraExtraLarge
+        case .xxxLarge: .extraExtraExtraLarge
+        case .accessibility1: .accessibilityMedium
+        case .accessibility2: .accessibilityLarge
+        case .accessibility3: .accessibilityExtraLarge
+        case .accessibility4: .accessibilityExtraExtraLarge
+        case .accessibility5: .accessibilityExtraExtraExtraLarge
+        @unknown default: .large
+        }
+    }
+}
+
+extension TypeStyle {
+    /// The line box of a role at the current Dynamic Type size.
+    struct LineBox {
+        /// Height of every line, in points.
+        let box: CGFloat
+        /// How far down to move the text from where an exact line height puts it.
+        let offset: CGFloat
+    }
+
+    /// `Font.custom(_, size:)` scales its size with the body text style, and
+    /// the curve is not linear in the size, so the factor comes from the
+    /// style's own size. The board's line box keeps its ratio to the size,
+    /// as a unitless CSS line-height does. Display sizes are fixed.
+    func lineBox(scale: CGFloat, box: CGFloat, contentSize: UIContentSizeCategory) -> LineBox {
+        let size = points(scale: scale)
+        var factor: CGFloat = 1
+        if !isFixedSize(scale: scale) {
+            let traits = UITraitCollection(preferredContentSizeCategory: contentSize)
+            factor = UIFontMetrics(forTextStyle: .body).scaledValue(for: size, compatibleWith: traits) / size
+        }
+        let fontSize = size * factor
+        let scaledBox = box * factor
+        guard let font = UIFont(name: weight.postScriptName, size: fontSize) else {
+            return LineBox(box: scaledBox, offset: 0)
+        }
+        // An exact line height puts the baseline one em from the top of the
+        // line whatever the box. CSS puts it half the leading plus the ascent
+        // down, where the leading is the box less the font's own line; the
+        // difference is the offset.
+        let offset = (scaledBox - font.lineHeight) / 2 + font.ascender - fontSize
+        return LineBox(box: scaledBox, offset: offset)
     }
 }
 
