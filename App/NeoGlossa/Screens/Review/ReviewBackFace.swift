@@ -161,19 +161,19 @@ private struct PrepAnswerCard: View {
     var body: some View {
         VStack(spacing: Layout.pick(12, 16, k)) {
             Text(prep.word)
-                .typeStyle(TypeStyle(60, .extraBold, tracking: -0.04, pad: 81), color: Theme.ink)
+                .typeStyle(TypeStyle(60, .extraBold, tracking: -0.04, pad: 81, lineHeight: 66, padLineHeight: 89), color: Theme.ink)
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
             Text("+ \(prep.caseTitle)")
-                .typeStyle(TypeStyle(24, .extraBold, pad: 32), color: Theme.onPrimary)
+                .typeStyle(TypeStyle(24, .extraBold, pad: 32, lineHeight: 30, padLineHeight: 40), color: Theme.onPrimary)
                 .padding(.horizontal, Layout.pick(22, 30, k))
                 .padding(.vertical, Layout.pick(8, 11, k))
                 .background(Theme.primary, in: Capsule())
             Text(prep.summary)
-                .typeStyle(TypeStyle(14, .bold, pad: 19), color: Theme.secondary)
+                .typeStyle(TypeStyle(14, .bold, pad: 19, lineHeight: 20, padLineHeight: 27), color: Theme.secondary)
                 .padding(.top, Layout.pick(8, 11, k))
             Text(prep.group)
-                .typeStyle(TypeStyle(15, .medium, pad: 20), color: Theme.ink)
+                .typeStyle(TypeStyle(15, .medium, pad: 20, lineHeight: 22, padLineHeight: 30), color: Theme.ink)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: Layout.pick(280, 378, k))
         }
