@@ -155,13 +155,19 @@ struct GrammarDetailView: View {
                     Color.clear.frame(width: personWidth, height: 1)
                     ForEach(Array(forms.columns.enumerated()), id: \.offset) { _, column in
                         VStack(spacing: 0) {
+                            // Shrink only a word that is too wide: the scale factor
+                            // sits on each text, and the stack takes its own height so
+                            // the exact line boxes never read as a vertical squeeze.
                             Text(column.head)
                                 .typeStyle(TypeStyle(14, .extraBold, pad: 18, lineHeight: 20, padLineHeight: 24), color: Theme.ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                             Text(column.meaning)
                                 .typeStyle(TypeStyle(12, .medium, pad: 14, lineHeight: 16, padLineHeight: 20), color: Theme.secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)
                     }
                 }
