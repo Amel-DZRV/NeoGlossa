@@ -55,7 +55,7 @@ struct ModeTile: View {
                         radius: Layout.pick(Theme.Radius.chipIcon, 18, k),
                         fill: isSelected ? Theme.onPrimaryChip : Theme.chip,
                         ink: isSelected ? Theme.onPrimary : Theme.primary,
-                        glyph: Layout.pick(18, 24, k)
+                        glyph: Layout.pick(20, 26, k)
                     )
                     Spacer(minLength: 0)
                     HStack(alignment: .firstTextBaseline, spacing: Layout.pick(4, 6, k)) {
@@ -73,7 +73,7 @@ struct ModeTile: View {
                         Text(title)
                             .typeStyle(TypeScale.tileTitle, color: ink)
                             .frame(height: Layout.pick(22, 32, k))
-                        if isSelected { IconImage(systemName: Icon.check, size: 16, padSize: 20) }
+                        if isSelected { IconImage(systemName: Icon.check, size: 18, padSize: 22, stroke: 2) }
                     }
                     // A fixed line box whatever the detail is, so every tile's
                     // title lands on the same line (boards: 24 / 30).
@@ -258,12 +258,17 @@ struct Chip: View {
     }
 
     enum Size {
-        /// The Home status chip: 14pt, 5 x 14 padding (iPad 17pt, 6 x 18).
+        /// The Home status chip: 14pt on a 20 line, 5 x 14 padding, 30 high
+        /// (iPad 17pt on 24, 6 x 18, 36 high).
         case regular
-        /// The card-type chip on Review ("Noun"): 14pt, 6 x 14 (iPad 17pt, 8 x 18).
+        /// The card-type chip on Review ("Noun"): 14pt on a 20 line, 6 x 14,
+        /// 32 high (iPad 17pt on 24, 8 x 18, 40 high).
         case card
         /// 13pt, 4 x 12 padding, "article missing" (iPad 15pt, 5 x 14).
         case small
+        /// The mode chip on Session start ("Mixed · random order"): 15pt on a
+        /// 20 line, 6 x 16 padding, 32 high (iPad 20pt on 27, 8 x 22, 43 high).
+        case mode
     }
 
     @Environment(\.layoutScale) private var k
@@ -279,7 +284,7 @@ struct Chip: View {
 
     var body: some View {
         Text(text)
-            .typeStyle(size == .small ? TypeScale.tag : TypeScale.chip, color: foreground)
+            .typeStyle(textStyle, color: foreground)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, horizontalPadding)
@@ -288,16 +293,24 @@ struct Chip: View {
             .overlay { if style == .outlined { Capsule().strokeBorder(Theme.border, lineWidth: 1) } }
     }
 
+    private var textStyle: TypeStyle {
+        switch size {
+        case .regular, .card: TypeScale.chip
+        case .small: TypeScale.tag
+        case .mode: TypeStyle(15, .extraBold, pad: 20, lineHeight: 20, padLineHeight: 27)
+        }
+    }
     private var horizontalPadding: CGFloat {
         switch size {
         case .regular, .card: Layout.pick(14, 18, k)
         case .small: Layout.pick(12, 14, k)
+        case .mode: Layout.pick(16, 22, k)
         }
     }
     private var verticalPadding: CGFloat {
         switch size {
         case .regular: Layout.pick(5, 6, k)
-        case .card: Layout.pick(6, 8, k)
+        case .card, .mode: Layout.pick(6, 8, k)
         case .small: Layout.pick(4, 5, k)
         }
     }
@@ -335,7 +348,8 @@ struct FilterChip: View {
         Button(action: action) {
             Text(title)
                 .typeStyle(TypeScale.filterChip, color: isSelected ? Theme.onPrimary : Theme.ink)
-                .padding(.horizontal, Layout.pick(20, 26, k))
+                // The board's width is the label plus its padding plus the border.
+                .padding(.horizontal, Layout.pick(20, 26, k) + 1)
                 .frame(minHeight: Layout.pick(Theme.Space.touchTarget, 52, k))
                 .background(isSelected ? Theme.primary : .clear, in: Capsule())
                 .overlay { Capsule().strokeBorder(isSelected ? Theme.primary : Theme.border, lineWidth: 1) }
@@ -361,10 +375,11 @@ struct VerdictPill: View {
     var body: some View {
         HStack(spacing: Layout.pick(12, 14, k)) {
             HStack(spacing: Layout.pick(6, 8, k)) {
-                IconImage(systemName: isCorrect ? Icon.check : Icon.cross, size: 15, padSize: 19, weight: .heavy)
-                Text(isCorrect ? "Correct" : "Incorrect")
+                IconImage(systemName: isCorrect ? Icon.check : Icon.cross, size: 18, padSize: 22, stroke: 2.8)
+                // The board's 20 (iPad 24) line box makes the pill 32 (iPad 40) high.
+                Text(isCorrect ? "Correct" : "Incorrect").typeStyle(TypeScale.label)
             }
-            .typeStyle(TypeScale.label, color: isCorrect ? Theme.primary : Theme.wrongText)
+            .foregroundStyle(isCorrect ? Theme.primary : Theme.wrongText)
             .padding(.leading, Layout.pick(10, 14, k))
             .padding(.trailing, Layout.pick(14, 18, k))
             .padding(.vertical, Layout.pick(6, 8, k))

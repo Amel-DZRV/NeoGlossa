@@ -123,12 +123,10 @@ private struct MissRow: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // +1: the 1pt border is drawn inside the box here, the board's sits outside the padding.
-        .padding(.horizontal, Layout.pick(16, 24, k) + 1)
-        .padding(.vertical, Layout.pick(14, 20, k) + 1)
+        .padding(.horizontal, Layout.pick(16, 24, k))
+        .padding(.vertical, Layout.pick(14, 20, k))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: radius))
-        .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(Theme.border, lineWidth: 1) }
+        .borderedSurface(radius: radius)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
     }

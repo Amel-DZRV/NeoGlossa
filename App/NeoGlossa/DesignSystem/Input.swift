@@ -55,8 +55,9 @@ struct AnswerField: View {
             .accessibilityLabel("Answer by voice")
             .accessibilityAddTraits(isListening ? .isSelected : [])
         }
-        .padding(.leading, Layout.pick(20, 28, k))
-        .padding(.trailing, Layout.pick(10, 14, k))
+        // The board's padding sits inside its 1pt border.
+        .padding(.leading, Layout.pick(20, 28, k) + 1)
+        .padding(.trailing, Layout.pick(10, 14, k) + 1)
         .frame(height: Layout.pick(Theme.Space.inputHeight, 84, k))
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.input, k)))
         .overlay {
@@ -78,7 +79,7 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: Layout.pick(10, 12, k)) {
-            IconImage(systemName: Icon.search, size: 18, padSize: 22).foregroundStyle(Theme.secondary)
+            IconImage(systemName: Icon.search, size: 20, padSize: 24).foregroundStyle(Theme.secondary)
             TextField(
                 "",
                 text: $text,
@@ -90,7 +91,7 @@ struct SearchField: View {
             .submitLabel(.search)
             .accessibilityLabel(placeholder)
         }
-        .padding(.horizontal, Layout.pick(16, 20, k))
+        .padding(.horizontal, Layout.pick(16, 20, k) + 1)
         .frame(height: Layout.pick(52, 60, k))
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.field, k)))
         .overlay {
@@ -118,15 +119,18 @@ struct ListRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Layout.pick(12, 14, k)) {
+                // Line boxes 22 + 18 (iPad 26 + 20); the detail wraps rather than
+                // truncating next to the tag and chevron.
                 VStack(alignment: .leading, spacing: Layout.pick(1, 2, k)) {
                     Text(title).typeStyle(TypeScale.rowTitle, color: Theme.ink)
                     if let detail {
                         Text(detail).typeStyle(TypeScale.listDetail, color: Theme.secondary)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if let level { LevelTag(level) }
-                IconImage(systemName: Icon.forward, size: 16, padSize: 20).foregroundStyle(Theme.chevron)
+                IconImage(systemName: Icon.forward, size: 18, padSize: 22).foregroundStyle(Theme.chevron)
             }
             .padding(.horizontal, Layout.pick(16, 22, k))
             .padding(.vertical, Layout.pick(10, 12, k))
@@ -163,6 +167,8 @@ struct ListGroup<Content: View>: View {
             .padding(.horizontal, Layout.pick(4, 6, k))
             .accessibilityAddTraits(.isHeader)
 
+            // Rows sit inside the 1pt border, which the board draws outside
+            // them (so a group is its rows plus 2).
             VStack(spacing: 0) {
                 Group(subviews: content) { subviews in
                     ForEach(subviews.indices, id: \.self) { index in
@@ -171,10 +177,7 @@ struct ListGroup<Content: View>: View {
                     }
                 }
             }
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.card, 28, k)))
-            .overlay {
-                RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.card, 28, k)).strokeBorder(Theme.border, lineWidth: 1)
-            }
+            .borderedSurface(radius: Layout.pick(Theme.Radius.card, 28, k))
             .clipShape(RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.card, 28, k)))
         }
     }

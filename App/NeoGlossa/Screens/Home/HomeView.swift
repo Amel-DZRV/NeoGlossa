@@ -72,9 +72,7 @@ struct HomeView: View {
     // MARK: - Progress and streak
 
     private var progressCard: some View {
-        // The boards pad 18 / 28 inside a 1pt border; SurfaceCard draws its
-        // border over the padding box, so add the border's point back.
-        SurfaceCard(radius: Theme.Radius.card, padding: 18 + 1, padPadding: 28 + 1) {
+        SurfaceCard(radius: Theme.Radius.card, padding: 18, padPadding: 28) {
             VStack(spacing: Layout.pick(16, 22, k)) {
                 HStack(alignment: .top, spacing: Layout.pick(16, 32, k)) {
                     ProgressBar(
