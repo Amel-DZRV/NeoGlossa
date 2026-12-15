@@ -43,10 +43,6 @@ struct HomeView: View {
             PrimaryButton(model.startTitle, trailingIcon: Icon.arrow, action: actions.start)
         }
         .pageFrame()
-        // The iPhone board pads 34 at the bottom, which the home indicator's
-        // safe area already is; pageFrame adds 16 more, which pushes the
-        // Grammar card into scrolling on a 844pt phone. Give those 16 back.
-        .padding(.bottom, k > 1 ? 0 : -Layout.pageBottom(k))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.bg.ignoresSafeArea())
         .onChange(of: model.selectedMode) { _, mode in selectedMode = mode }
@@ -68,9 +64,9 @@ struct HomeView: View {
     // MARK: - Progress and streak
 
     private var progressCard: some View {
-        // SurfaceCard multiplies its padding by the scale; the iPad board
-        // pads 28, which is not 18 x 1.35.
-        SurfaceCard(radius: Theme.Radius.card, padding: Layout.pick(18, 28, k) / k) {
+        // The boards pad 18 / 28 inside a 1pt border; SurfaceCard draws its
+        // border over the padding box, so add the border's point back.
+        SurfaceCard(radius: Theme.Radius.card, padding: 18 + 1, padPadding: 28 + 1) {
             VStack(spacing: Layout.pick(16, 22, k)) {
                 HStack(alignment: .top, spacing: Layout.pick(16, 32, k)) {
                     ProgressBar(
@@ -84,9 +80,12 @@ struct HomeView: View {
                 }
                 CardDivider()
                 HStack(alignment: .firstTextBaseline, spacing: 12 * k) {
+                    // Both texts sit in the board's line box (20 / 24).
                     Text(model.monthName).typeStyle(TypeScale.label, color: Theme.ink)
+                        .frame(height: Layout.pick(20, 24, k))
                     Spacer(minLength: 0)
                     Text(model.streakText).typeStyle(TypeScale.secondary, color: Theme.secondary)
+                        .frame(height: Layout.pick(20, 24, k))
                 }
                 StarCalendar(
                     days: StarCalendar.days(
@@ -104,6 +103,7 @@ struct HomeView: View {
         HStack(spacing: 12 * k) {
             Text("Study")
                 .typeStyle(TypeScale.sectionHeading, color: Theme.ink)
+                .frame(height: Layout.pick(26, 34, k))
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             if let chip = model.studyChip { Chip(chip) }
