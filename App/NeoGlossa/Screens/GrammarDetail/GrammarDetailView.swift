@@ -239,9 +239,12 @@ struct GrammarDetailView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(example.de)
                 .typeStyle(TypeStyle(16, .bold, pad: 20), color: Theme.ink)
+                // The boards' line boxes: 22 / 20 on iPhone, 28 / 22 on iPad.
+                .frame(minHeight: Layout.pick(22, 28, k))
                 .fixedSize(horizontal: false, vertical: true)
             Text(example.en)
                 .typeStyle(TypeStyle(14, .medium, pad: 16), color: Theme.secondary)
+                .frame(minHeight: Layout.pick(20, 22, k))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, Layout.pick(12, 14, k))
