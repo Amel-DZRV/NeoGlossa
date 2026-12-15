@@ -22,7 +22,7 @@ struct StudyEntry: TimelineEntry {
 }
 
 struct StudyProvider: TimelineProvider {
-    /// Shown in the gallery and until the app has written a snapshot.
+    /// Shown in the gallery and as the placeholder only.
     private static func sample(at date: Date) -> WidgetSnapshot {
         WidgetSnapshot(
             streakDays: 8, todayDone: false, dueToday: 46, dueTomorrow: 31,
@@ -30,8 +30,17 @@ struct StudyProvider: TimelineProvider {
         )
     }
 
+    /// What the widget shows until the app has written a snapshot: the risk
+    /// face with a 0 streak and 0 cards due, not made-up numbers.
+    private static func empty(at date: Date) -> WidgetSnapshot {
+        WidgetSnapshot(
+            streakDays: 0, todayDone: false, dueToday: 0, dueTomorrow: 0,
+            studiedWeekdays: Array(repeating: false, count: 7), generatedAt: date
+        )
+    }
+
     private static func snapshot(at date: Date) -> WidgetSnapshot {
-        WidgetSnapshotStore.read() ?? sample(at: date)
+        WidgetSnapshotStore.read() ?? empty(at: date)
     }
 
     func placeholder(in context: Context) -> StudyEntry {
