@@ -107,12 +107,19 @@ private struct VerbAnswerCard: View {
     private var word: some View {
         let style = TypeScale.noun.padded(65)
         let cue = Layout.pick(4, 5, k)
+        // The board's inline border sits at the bottom of the font's content
+        // area: 11 (iPad 15) below the baseline, which is `drop` under the
+        // line box; `gap` is the space left under it for the meaning.
+        let drop = Layout.pick(4, 6.5, k)
+        let gap = Layout.pick(2.5, 4.5, k)
         return HStack(alignment: .firstTextBaseline, spacing: 0) {
             if let prefix = verb.prefix {
                 Text(prefix)
                     .typeStyle(style, color: Theme.primary)
-                    .padding(.bottom, cue)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Theme.primary).frame(height: cue) }
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(Theme.primary).frame(height: cue).offset(y: cue + drop)
+                    }
+                    .padding(.bottom, gap)
             }
             Text(verb.stem).typeStyle(style, color: Theme.ink)
         }
