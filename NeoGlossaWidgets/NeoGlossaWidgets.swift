@@ -2,9 +2,8 @@ import SwiftUI
 import WidgetKit
 import NeoGlossaCore
 
-/// Placeholder widget configuration: systemSmall and systemMedium, both
-/// drawn by the shared views in `App/Shared/Widgets`. The widgets track
-/// builds the real timeline and design on top of this.
+/// The study widget: systemSmall and systemMedium, both drawn by the shared
+/// views in `App/Shared/Widgets`. Tapping a widget opens the app.
 @main
 struct NeoGlossaWidgetBundle: WidgetBundle {
     init() {
@@ -19,33 +18,57 @@ struct NeoGlossaWidgetBundle: WidgetBundle {
 
 struct StudyEntry: TimelineEntry {
     let date: Date
-    let snapshot: WidgetSnapshot
+    let presentation: WidgetPresentation
 }
 
 struct StudyProvider: TimelineProvider {
     /// Shown in the gallery and until the app has written a snapshot.
-    private static let sample = WidgetSnapshot(
-        streakDays: 8, todayDone: false, dueToday: 46, dueTomorrow: 31,
-        studiedWeekdays: [true, true, true, true, false, false, false], generatedAt: Date()
-    )
+    private static func sample(at date: Date) -> WidgetSnapshot {
+        WidgetSnapshot(
+            streakDays: 8, todayDone: false, dueToday: 46, dueTomorrow: 31,
+            studiedWeekdays: [true, true, true, true, false, false, false], generatedAt: date
+        )
+    }
+
+    private static func snapshot(at date: Date) -> WidgetSnapshot {
+        WidgetSnapshotStore.read() ?? sample(at: date)
+    }
 
     func placeholder(in context: Context) -> StudyEntry {
-        StudyEntry(date: Date(), snapshot: Self.sample)
+        let now = Date()
+        return StudyEntry(date: now, presentation: WidgetPresentation(snapshot: Self.sample(at: now), date: now))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (StudyEntry) -> Void) {
-        completion(StudyEntry(date: Date(), snapshot: WidgetSnapshotStore.read() ?? Self.sample))
+        let now = Date()
+        let snapshot = context.isPreview ? Self.sample(at: now) : Self.snapshot(at: now)
+        completion(StudyEntry(date: now, presentation: WidgetPresentation(snapshot: snapshot, date: now)))
     }
 
+    /// One entry now and, while today is not studied, one at every whole hour
+    /// until local midnight so "N h left" counts down. The app reloads the
+    /// timeline after every answer; the refresh at midnight is the fallback
+    /// for a new day with the app closed.
     func getTimeline(in context: Context, completion: @escaping (Timeline<StudyEntry>) -> Void) {
         let now = Date()
-        let entry = StudyEntry(date: now, snapshot: WidgetSnapshotStore.read() ?? Self.sample)
-        // The app reloads timelines after every answer; this refresh is the
-        // fallback for a new day with the app closed.
-        let tomorrow = Calendar.current.startOfDay(
-            for: Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
-        )
-        completion(Timeline(entries: [entry], policy: .after(tomorrow)))
+        let calendar = Calendar.current
+        let snapshot = Self.snapshot(at: now)
+        let first = WidgetPresentation(snapshot: snapshot, date: now, calendar: calendar)
+        var entries = [StudyEntry(date: now, presentation: first)]
+        guard let midnight = WidgetPresentation.midnight(after: now, calendar: calendar) else {
+            completion(Timeline(entries: entries, policy: .atEnd))
+            return
+        }
+        if !first.todayDone {
+            for hour in stride(from: first.hoursLeft - 1, through: 1, by: -1) {
+                let date = midnight.addingTimeInterval(-Double(hour) * 3600)
+                guard date > now else { continue }
+                entries.append(StudyEntry(
+                    date: date, presentation: WidgetPresentation(snapshot: snapshot, date: date, calendar: calendar)
+                ))
+            }
+        }
+        completion(Timeline(entries: entries, policy: .after(midnight)))
     }
 }
 
@@ -56,11 +79,11 @@ struct StudyWidgetView: View {
     var body: some View {
         Group {
             switch family {
-            case .systemMedium: MediumWidgetView(snapshot: entry.snapshot)
-            default: SmallWidgetView(snapshot: entry.snapshot)
+            case .systemMedium: MediumWidgetView(presentation: entry.presentation)
+            default: SmallWidgetView(presentation: entry.presentation)
             }
         }
-        .containerBackground(for: .widget) { WidgetStyle.background(entry.snapshot) }
+        .containerBackground(for: .widget) { WidgetStyle.background(entry.presentation) }
     }
 }
 
@@ -72,5 +95,6 @@ struct StudyWidget: Widget {
         .configurationDisplayName("NeoGlossa")
         .description("Your streak and what is due today.")
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 }
