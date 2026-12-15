@@ -275,7 +275,8 @@ struct BorderedTextButton: View {
         Button(action: action) {
             Text(title)
                 .typeStyle(TypeScale.searchInput.withWeight(.extraBold).padded(18), color: Theme.ink)
-                .padding(.horizontal, Layout.pick(20, 26, k))
+                // The board's width is the label plus its padding plus the border.
+                .padding(.horizontal, Layout.pick(20, 26, k) + 1)
                 .frame(minHeight: Layout.pick(Theme.Space.touchTarget, 52, k))
                 .overlay {
                     RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.icon, k))
@@ -294,6 +295,10 @@ struct BorderedTextButton: View {
 /// iPhone token; the iPad board's radius follows from it (`Layout.radius`).
 /// `padding` is the iPhone padding; on iPad it is multiplied by 1.35 unless
 /// `padPadding` gives the iPad board's value (Home's progress card: 28).
+///
+/// The border is drawn outside the padding, as the boards' CSS does: a card
+/// with `padding: 18` is the content plus 18 on every side plus the 1pt
+/// border, so pass the board's padding as it is.
 struct SurfaceCard<Content: View>: View {
     @Environment(\.layoutScale) private var k
     var radius: CGFloat
@@ -314,13 +319,27 @@ struct SurfaceCard<Content: View>: View {
     }
 
     var body: some View {
-        let corner = Layout.radius(radius, k)
         content
             .padding(k > 1 ? (padPadding ?? padding * k) : padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: corner))
+            .borderedSurface(radius: Layout.radius(radius, k))
+    }
+}
+
+extension View {
+    /// A surface with a hairline border drawn outside the view's own padding
+    /// (CSS `border` on a content-box): the result is `lineWidth` larger on
+    /// every side than the view, and the content is not moved by the border.
+    func borderedSurface(
+        radius: CGFloat,
+        fill: Color = Theme.surface,
+        border: Color = Theme.border,
+        lineWidth: CGFloat = 1
+    ) -> some View {
+        padding(lineWidth)
+            .background(fill, in: RoundedRectangle(cornerRadius: radius))
             .overlay {
-                RoundedRectangle(cornerRadius: corner).strokeBorder(Theme.border, lineWidth: 1)
+                RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: lineWidth)
             }
     }
 }
@@ -432,7 +451,8 @@ struct EmptyState: View {
             Button(action: action) {
                 Text(buttonTitle)
                     .typeStyle(TypeScale.searchInput.withWeight(.extraBold).padded(22), color: Theme.primary)
-                    .padding(.horizontal, Layout.pick(24, 32, k))
+                    // Label plus padding plus the 1.5 border, as the board's width.
+                    .padding(.horizontal, Layout.pick(24, 32, k) + 1.5)
                     .frame(minHeight: Layout.pick(48, 65, k))
                     .overlay { Capsule().strokeBorder(Theme.primary, lineWidth: 1.5) }
                     .contentShape(Capsule())

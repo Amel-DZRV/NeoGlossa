@@ -55,8 +55,9 @@ struct AnswerField: View {
             .accessibilityLabel("Answer by voice")
             .accessibilityAddTraits(isListening ? .isSelected : [])
         }
-        .padding(.leading, Layout.pick(20, 28, k))
-        .padding(.trailing, Layout.pick(10, 14, k))
+        // The board's padding sits inside its 1pt border.
+        .padding(.leading, Layout.pick(20, 28, k) + 1)
+        .padding(.trailing, Layout.pick(10, 14, k) + 1)
         .frame(height: Layout.pick(Theme.Space.inputHeight, 84, k))
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.input, k)))
         .overlay {
@@ -90,7 +91,7 @@ struct SearchField: View {
             .submitLabel(.search)
             .accessibilityLabel(placeholder)
         }
-        .padding(.horizontal, Layout.pick(16, 20, k))
+        .padding(.horizontal, Layout.pick(16, 20, k) + 1)
         .frame(height: Layout.pick(52, 60, k))
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.field, k)))
         .overlay {
@@ -163,6 +164,8 @@ struct ListGroup<Content: View>: View {
             .padding(.horizontal, Layout.pick(4, 6, k))
             .accessibilityAddTraits(.isHeader)
 
+            // Rows sit inside the 1pt border, which the board draws outside
+            // them (so a group is its rows plus 2).
             VStack(spacing: 0) {
                 Group(subviews: content) { subviews in
                     ForEach(subviews.indices, id: \.self) { index in
@@ -171,10 +174,7 @@ struct ListGroup<Content: View>: View {
                     }
                 }
             }
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.card, 28, k)))
-            .overlay {
-                RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.card, 28, k)).strokeBorder(Theme.border, lineWidth: 1)
-            }
+            .borderedSurface(radius: Layout.pick(Theme.Radius.card, 28, k))
             .clipShape(RoundedRectangle(cornerRadius: Layout.pick(Theme.Radius.card, 28, k)))
         }
     }

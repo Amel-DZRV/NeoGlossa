@@ -335,7 +335,8 @@ struct FilterChip: View {
         Button(action: action) {
             Text(title)
                 .typeStyle(TypeScale.filterChip, color: isSelected ? Theme.onPrimary : Theme.ink)
-                .padding(.horizontal, Layout.pick(20, 26, k))
+                // The board's width is the label plus its padding plus the border.
+                .padding(.horizontal, Layout.pick(20, 26, k) + 1)
                 .frame(minHeight: Layout.pick(Theme.Space.touchTarget, 52, k))
                 .background(isSelected ? Theme.primary : .clear, in: Capsule())
                 .overlay { Capsule().strokeBorder(isSelected ? Theme.primary : Theme.border, lineWidth: 1) }
