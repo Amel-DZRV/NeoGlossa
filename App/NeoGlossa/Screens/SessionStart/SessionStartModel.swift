@@ -12,6 +12,17 @@ struct SessionStartModel: Equatable {
     var estimatedMinutes = 0
     /// Nothing is due, so Begin studies ahead.
     var isStudyAhead = false
+
+    /// The chip above the count. Only Mixed is drawn on the board; the others
+    /// follow the Home tiles' sublines.
+    var modeLabel: String {
+        switch mode {
+        case .mixed: "Mixed · random order"
+        case .nouns: "Nouns"
+        case .verbs: "Verbs · irregular only"
+        case .preps: "Prepositions · which case"
+        }
+    }
 }
 
 /// What the Session start screen can ask for.

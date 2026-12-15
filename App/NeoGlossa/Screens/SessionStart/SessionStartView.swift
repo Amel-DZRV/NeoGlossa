@@ -1,37 +1,77 @@
 import SwiftUI
 import NeoGlossaCore
 
-/// Placeholder Session start. The session-start track rewrites this to the
-/// design.
+/// The calm "ready?" beat before the first card: mode chip, the count of
+/// cards, a breakdown by kind, and Begin pinned to the bottom.
 struct SessionStartView: View {
+    @Environment(\.layoutScale) private var k
     let model: SessionStartModel
     var actions: SessionStartActions = .none
 
-    private static let modes: [(StudyMode, String)] = [
-        (.mixed, "Mixed"), (.nouns, "Nouns"), (.verbs, "Verbs"), (.preps, "Prepositions"),
-    ]
-
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
+        VStack(spacing: 0) {
             HStack {
                 IconButton(Icon.back, label: "Back", action: actions.back)
-                Spacer()
+                Spacer(minLength: 0)
             }
-            Text("Session start").typeStyle(TypeScale.screenTitle, color: Theme.ink)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack {
-                    ForEach(Self.modes, id: \.0) { mode, title in
-                        FilterChip(title, isSelected: model.mode == mode) { actions.selectMode(mode) }
-                    }
-                }
-            }
-            Text("\(model.total) cards · \(model.newCount) new · \(model.dueCount) due · about \(model.estimatedMinutes) min")
-                .typeStyle(TypeScale.body, color: Theme.secondary)
-            Spacer()
-            PrimaryButton("Begin", trailingIcon: Icon.arrow, action: actions.begin)
+            summary
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            breakdown
+            Spacer().frame(height: Layout.pick(16, 22, k))
+            PrimaryButton("Begin", action: actions.begin)
         }
         .pageFrame(column: true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.bg.ignoresSafeArea())
+    }
+
+    // MARK: Centre
+
+    private var summary: some View {
+        VStack(spacing: Layout.pick(8, 11, k)) {
+            Chip(model.modeLabel, style: .soft, size: .card)
+            Text("\(model.total)")
+                .typeStyle(TypeScale.sessionCount, color: Theme.ink)
+                .lineLimit(1)
+                .frame(height: Layout.pick(104, 140, k))
+                .padding(.top, Layout.pick(14, 19, k))
+            Text(model.isStudyAhead ? "cards ahead" : "cards today")
+                .typeStyle(TypeStyle(20, .bold, pad: 27), color: Theme.ink)
+            Text(detail)
+                .typeStyle(TypeStyle(15, .medium, pad: 20), color: Theme.secondary)
+        }
+        .multilineTextAlignment(.center)
+    }
+
+    private var detail: String {
+        let second = model.isStudyAhead ? "\(model.dueCount) ahead" : "\(model.dueCount) due"
+        return "\(model.newCount) new · \(second) · about \(model.estimatedMinutes) min"
+    }
+
+    // MARK: Breakdown
+
+    private var rows: [(title: String, count: Int)] {
+        [("Nouns", model.nouns), ("Verbs", model.verbs), ("Prepositions", model.prepositions)]
+            .filter { $0.1 > 0 }
+    }
+
+    @ViewBuilder private var breakdown: some View {
+        if !rows.isEmpty {
+            SurfaceCard(padding: 0) {
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                        if index > 0 { CardDivider() }
+                        HStack {
+                            Text(row.title).typeStyle(TypeStyle(17, .bold, pad: 23), color: Theme.ink)
+                            Spacer(minLength: 0)
+                            Text("\(row.count)")
+                                .typeStyle(TypeStyle(20, .extraBold, tabular: true, pad: 27), color: Theme.ink)
+                        }
+                        .padding(.horizontal, Layout.pick(18, 24, k))
+                        .frame(height: Layout.pick(56, 76, k))
+                    }
+                }
+            }
+        }
     }
 }
