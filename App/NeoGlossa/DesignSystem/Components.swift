@@ -425,21 +425,72 @@ struct SheetGrabber: View {
     }
 }
 
+/// The empty-results icon: a magnifier with a diagonal slash inside the lens
+/// (the board's "no match" glyph). `size` is the SVG's box; the line scales
+/// with it.
+struct SlashedMagnifier: View {
+    var size: CGFloat = 30
+    var stroke: CGFloat = 2.2
+
+    var body: some View {
+        ZStack {
+            BoardGlyphShape(.magnifier).boardStroke(stroke, side: size)
+            BoardGlyphShape(data: "M8 8l6 6").boardStroke(stroke, side: size)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Centred empty result: icon, title, body, outlined pill button.
+///
+/// The icon sits in a soft-green chip (72, iPad 97). `systemImage` is an SF
+/// Symbol name drawn like any `IconImage`; `Icon.search` draws the board's
+/// slashed magnifier. For anything else pass a view with `icon:`; it is drawn
+/// in the chip's green at the chip's glyph size (30, iPad 40), which is the
+/// `size` to give it.
 struct EmptyState: View {
     @Environment(\.layoutScale) private var k
-    let systemImage: String
     let title: String
     let message: String
     let buttonTitle: String
     let action: () -> Void
+    private let icon: AnyView
+
+    init(
+        systemImage: String,
+        title: String,
+        message: String,
+        buttonTitle: String,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.message = message
+        self.buttonTitle = buttonTitle
+        self.action = action
+        icon = AnyView(EmptyStateGlyph(systemName: systemImage))
+    }
+
+    init<IconContent: View>(
+        title: String,
+        message: String,
+        buttonTitle: String,
+        action: @escaping () -> Void,
+        @ViewBuilder icon: () -> IconContent
+    ) {
+        self.title = title
+        self.message = message
+        self.buttonTitle = buttonTitle
+        self.action = action
+        self.icon = AnyView(icon())
+    }
 
     var body: some View {
         VStack(spacing: Layout.pick(10, 14, k)) {
-            IconChip(
-                systemName: systemImage, side: Layout.pick(72, 97, k),
-                radius: Layout.radius(Theme.Radius.card, k), glyph: Layout.pick(27, 36, k)
-            )
+            icon
+                .foregroundStyle(Theme.primary)
+                .frame(width: Layout.pick(72, 97, k), height: Layout.pick(72, 97, k))
+                .background(Theme.chip, in: RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.card, k)))
             Text(title)
                 .typeStyle(TypeScale.heading, color: Theme.ink)
                 .multilineTextAlignment(.center)
@@ -462,6 +513,21 @@ struct EmptyState: View {
             .padding(.top, Layout.pick(10, 14, k))
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// The icon inside an `EmptyState`'s chip: the slashed magnifier for
+/// `Icon.search`, otherwise the symbol at the chip's 30 (iPad 40) glyph size.
+private struct EmptyStateGlyph: View {
+    @Environment(\.layoutScale) private var k
+    let systemName: String
+
+    var body: some View {
+        if systemName == Icon.search {
+            SlashedMagnifier(size: Layout.pick(30, 40, k))
+        } else {
+            IconImage(systemName: systemName, size: 30, padSize: 40)
+        }
     }
 }
 
