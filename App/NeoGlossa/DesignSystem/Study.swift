@@ -55,7 +55,7 @@ struct ModeTile: View {
                         radius: Layout.pick(Theme.Radius.chipIcon, 18, k),
                         fill: isSelected ? Theme.onPrimaryChip : Theme.chip,
                         ink: isSelected ? Theme.onPrimary : Theme.primary,
-                        glyph: Layout.pick(18, 24, k)
+                        glyph: Layout.pick(20, 26, k)
                     )
                     Spacer(minLength: 0)
                     HStack(alignment: .firstTextBaseline, spacing: Layout.pick(4, 6, k)) {
@@ -73,7 +73,7 @@ struct ModeTile: View {
                         Text(title)
                             .typeStyle(TypeScale.tileTitle, color: ink)
                             .frame(height: Layout.pick(22, 32, k))
-                        if isSelected { IconImage(systemName: Icon.check, size: 16, padSize: 20) }
+                        if isSelected { IconImage(systemName: Icon.check, size: 18, padSize: 22, stroke: 2) }
                     }
                     // A fixed line box whatever the detail is, so every tile's
                     // title lands on the same line (boards: 24 / 30).
@@ -361,7 +361,7 @@ struct VerdictPill: View {
     var body: some View {
         HStack(spacing: Layout.pick(12, 14, k)) {
             HStack(spacing: Layout.pick(6, 8, k)) {
-                IconImage(systemName: isCorrect ? Icon.check : Icon.cross, size: 15, padSize: 19, weight: .heavy)
+                IconImage(systemName: isCorrect ? Icon.check : Icon.cross, size: 18, padSize: 22, stroke: 2.8)
                 Text(isCorrect ? "Correct" : "Incorrect")
             }
             .typeStyle(TypeScale.label, color: isCorrect ? Theme.primary : Theme.wrongText)

@@ -20,7 +20,7 @@ enum Icon {
     static let forward = "chevron.right"
     static let check = "checkmark"
     static let cross = "xmark"
-    static let copy = "doc.on.doc"
+    static let copy = "square.on.square"
     static let star = "star"
     static let starFilled = "star.fill"
     static let plus = "plus"
@@ -29,20 +29,37 @@ enum Icon {
     static let search = "magnifyingglass"
 }
 
-/// A bordered icon, sized for the boards' 2.2px strokes. `size` is the
-/// iPhone point size, `padSize` the iPad board's (1.35x when the iPad boards
-/// do not draw the icon).
+/// An icon. `size` is the iPhone point size, `padSize` the iPad board's
+/// (1.35x when the iPad boards do not draw the icon).
+///
+/// Glyphs the boards draw as stroked SVGs (chevrons, arrows, shuffle, cube,
+/// plus / minus, check, cross, copy, magnifier, mic: see `BoardGlyph`) are
+/// drawn from the board's own path data, so `size` is the SVG's box and the
+/// painted extent matches the board. `stroke` is the board's stroke width on
+/// its 24-unit grid; without it the glyph's usual one is used (`.heavy`
+/// weight asks for the 2.8 the check and cross pills use). Other symbols
+/// (gear, book) are SF Symbols at `size` and `weight`.
 struct IconImage: View {
     @Environment(\.layoutScale) private var k
     let systemName: String
     var size: CGFloat = 20
     var padSize: CGFloat?
     var weight: Font.Weight = .semibold
+    var stroke: CGFloat?
+
+    private var points: CGFloat { k > 1 ? (padSize ?? (size * Layout.padScale).rounded()) : size }
 
     var body: some View {
-        Image(systemName: systemName)
-            .font(.system(size: k > 1 ? (padSize ?? (size * Layout.padScale).rounded()) : size, weight: weight))
-            .accessibilityHidden(true)
+        if let glyph = BoardGlyph(symbol: systemName) {
+            BoardGlyphShape(glyph)
+                .boardStroke(stroke ?? (weight == .heavy ? 2.8 : glyph.defaultStroke), side: points)
+                .frame(width: points, height: points)
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: systemName)
+                .font(.system(size: points, weight: weight))
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -190,32 +207,56 @@ struct GradeButton: View {
 
 /// The 44x44 bordered button: gear, back chevron, close. `label` is the
 /// VoiceOver name ("Settings", "Back").
+///
+/// iPad: 52 square, radius 16, glyph 26 on the Home and Grammar boards;
+/// `.large` is Session start's 59 square, radius 19, glyph 30 (a 1.35x board).
+/// The iPhone button is the same either way.
 struct IconButton: View {
+    enum Size {
+        case standard
+        case large
+    }
+
     @Environment(\.layoutScale) private var k
     let systemName: String
     let label: String
+    var size: Size = .standard
     let action: () -> Void
 
-    init(_ systemName: String, label: String, action: @escaping () -> Void) {
+    init(_ systemName: String, label: String, size: Size = .standard, action: @escaping () -> Void) {
         self.systemName = systemName
         self.label = label
+        self.size = size
         self.action = action
     }
 
+    private var isLarge: Bool { size == .large && k > 1 }
+
     var body: some View {
-        let side = Layout.pick(Theme.Space.touchTarget, 52, k)
+        let side = isLarge ? 59 : Layout.pick(Theme.Space.touchTarget, 52, k)
+        let radius = isLarge ? 19 : Layout.radius(Theme.Radius.icon, k)
         Button(action: action) {
-            IconImage(systemName: systemName, size: 20, padSize: 24)
+            glyph
                 .foregroundStyle(Theme.ink)
                 .frame(width: side, height: side)
                 .overlay {
-                    RoundedRectangle(cornerRadius: Layout.radius(Theme.Radius.icon, k))
+                    RoundedRectangle(cornerRadius: radius)
                         .strokeBorder(Theme.border, lineWidth: 1)
                 }
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(label)
+    }
+
+    /// The boards' SVG icons sit in a 22 box (iPad 26, `.large` 30); the SF
+    /// Symbols (gear) are sized to paint the same.
+    @ViewBuilder private var glyph: some View {
+        if BoardGlyph.isDrawn(systemName) {
+            IconImage(systemName: systemName, size: 22, padSize: isLarge ? 30 : 26, stroke: 2.2)
+        } else {
+            IconImage(systemName: systemName, size: 20, padSize: 24)
+        }
     }
 }
 
@@ -316,7 +357,7 @@ struct NavCard: View {
                         .frame(height: Layout.pick(18, 21, k), alignment: .leading)
                 }
                 Spacer(minLength: 0)
-                IconImage(systemName: Icon.forward, size: 18, padSize: 18).foregroundStyle(Theme.secondary)
+                IconImage(systemName: Icon.forward, size: 20, padSize: 20, stroke: 2.2).foregroundStyle(Theme.secondary)
             }
             .padding(.horizontal, Layout.pick(16, 24, k))
             .frame(maxWidth: .infinity, minHeight: Layout.pick(76, 96, k))

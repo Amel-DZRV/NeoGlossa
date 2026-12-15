@@ -78,7 +78,7 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: Layout.pick(10, 12, k)) {
-            IconImage(systemName: Icon.search, size: 18, padSize: 22).foregroundStyle(Theme.secondary)
+            IconImage(systemName: Icon.search, size: 20, padSize: 24).foregroundStyle(Theme.secondary)
             TextField(
                 "",
                 text: $text,
@@ -126,7 +126,7 @@ struct ListRow: View {
                 }
                 Spacer(minLength: 0)
                 if let level { LevelTag(level) }
-                IconImage(systemName: Icon.forward, size: 16, padSize: 20).foregroundStyle(Theme.chevron)
+                IconImage(systemName: Icon.forward, size: 18, padSize: 22).foregroundStyle(Theme.chevron)
             }
             .padding(.horizontal, Layout.pick(16, 22, k))
             .padding(.vertical, Layout.pick(10, 12, k))
