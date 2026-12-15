@@ -23,6 +23,11 @@ public struct Lexeme: Identifiable, Sendable, Equatable {
     public let partizipII: String?
     public let auxiliary: String?
     public let isIrregular: Bool
+    /// `er/sie/es` simple past: `rief` for anrufen, `fuhr` for fahren.
+    public var praeteritum3sg: String? = nil
+    /// The dataset's flag: the prefix splits off in a main clause (`ruft an`).
+    /// fernsehen and umziehen are flagged false in the data; this follows it.
+    public var isSeparable: Bool = false
 
     // prep_data
     public let governedCase: String?
@@ -87,7 +92,7 @@ public final class Lexicon: @unchecked Sendable {
     private static let selectClause = """
         SELECT l.id, l.lemma, l.word, l.pos, l.cefr, l.glosses, l.exampleDE, l.exampleEN,
                n.gender, n.plural, n.pluralOnly,
-               v.partizipII, v.auxiliary, v.isIrregular,
+               v.partizipII, v.auxiliary, v.isIrregular, v.praeteritum3sg, v.isSeparable,
                p.governedCase
         FROM lexeme l
         LEFT JOIN noun_data n ON n.lexemeId = l.id
@@ -161,7 +166,9 @@ public final class Lexicon: @unchecked Sendable {
             partizipII: text(11),
             auxiliary: text(12),
             isIrregular: int(13) == 1,
-            governedCase: text(14)
+            praeteritum3sg: text(14),
+            isSeparable: int(15) == 1,
+            governedCase: text(16)
         )
     }
 }
