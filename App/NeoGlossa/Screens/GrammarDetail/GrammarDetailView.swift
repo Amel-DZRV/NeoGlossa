@@ -16,6 +16,8 @@ struct GrammarDetailView: View {
             header
             Text(model.subtitle)
                 .typeStyle(TypeScale.body.padded(19), color: Theme.secondary)
+                // The boards' line box (20 / 26).
+                .frame(minHeight: Layout.pick(20, 26, k))
                 .padding(.top, Layout.pick(2, 6, k))
             ScrollView {
                 VStack(spacing: Layout.pick(12, 20, k)) {
@@ -168,7 +170,7 @@ struct GrammarDetailView: View {
                     }
                 }
                 .padding(.top, 2)
-                .padding(.bottom, Layout.pick(6, 8, k))
+                .padding(.bottom, Layout.pick(8, 10, k))
                 ForEach(Array(forms.rows.enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 0) {
                         Text(row.person)
@@ -194,7 +196,9 @@ struct GrammarDetailView: View {
             if let note = forms.note {
                 Text(note)
                     .typeStyle(TypeStyle(13, .medium, pad: 15), color: Theme.secondary)
-                    .frame(minHeight: Layout.pick(18, 20, k), alignment: .topLeading)
+                    // The board's line box (18 / 20) with the text centred in
+                    // it, so the note sits 12pt under the last row.
+                    .frame(minHeight: Layout.pick(18, 20, k), alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -239,9 +243,12 @@ struct GrammarDetailView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(example.de)
                 .typeStyle(TypeStyle(16, .bold, pad: 20), color: Theme.ink)
+                // The boards' line boxes: 22 / 20 on iPhone, 28 / 22 on iPad.
+                .frame(minHeight: Layout.pick(22, 28, k))
                 .fixedSize(horizontal: false, vertical: true)
             Text(example.en)
                 .typeStyle(TypeStyle(14, .medium, pad: 16), color: Theme.secondary)
+                .frame(minHeight: Layout.pick(20, 22, k))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, Layout.pick(12, 14, k))
