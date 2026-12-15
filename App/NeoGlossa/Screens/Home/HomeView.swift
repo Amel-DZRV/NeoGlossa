@@ -12,6 +12,13 @@ struct HomeView: View {
     /// only seeds it and `actions.selectMode` reports the choice.
     @State private var selectedMode: StudyMode
 
+    /// The board's Grammar card is a flex item: when the page is a few points
+    /// too tall (first-run and done on the 844pt phone) it gives up the
+    /// difference so the 16pt gap above Start stays. `nil` = natural height.
+    @State private var grammarHeight: CGFloat?
+    @State private var viewportHeight: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
+
     init(model: HomeModel, actions: HomeActions = .none) {
         self.model = model
         self.actions = actions
@@ -31,16 +38,22 @@ struct HomeView: View {
                         systemImage: Icon.grammar, title: "Grammar",
                         subtitle: k > 1 ? "36 topics · A1 and A2 · quick reference" : "36 topics · A1 and A2",
                         accessibilityLabel: "Grammar, 36 topics, A1 and A2",
+                        minHeight: grammarHeight,
                         action: actions.openGrammar
                     )
                     .padding(.top, Layout.pick(12, 16, k))
                 }
-                // The boards keep at least 16 / 24 above Start, but the first-run
-                // and done states are 3pt taller than the 844pt board has room
-                // for (the board squashes Grammar there). The scroll view fills
-                // the space above Start, so the gap is whatever is left over;
-                // this is only the floor, low enough that nothing scrolls.
-                .padding(.bottom, Layout.pick(8, 24, k))
+                // The boards keep at least 16 / 24 above Start; the Grammar card
+                // shortens (see `grammarHeight`) before that gap does.
+                .padding(.bottom, Self.gapAboveStart(k))
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    contentHeight = $0
+                    fitGrammar()
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                viewportHeight = $0
+                fitGrammar()
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
@@ -51,6 +64,31 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.bg.ignoresSafeArea())
         .onChange(of: model.selectedMode) { _, mode in selectedMode = mode }
+    }
+
+    // MARK: - Page fit
+
+    private static func gapAboveStart(_ k: CGFloat) -> CGFloat { Layout.pick(16, 24, k) }
+
+    /// The least the board's flex column squeezes the Grammar card to
+    /// (icon chip plus the card's border and a little air).
+    private static let grammarFloor: CGFloat = 60
+
+    /// Shortens the Grammar card by whatever the content overflows the space
+    /// above Start, down to `grammarFloor`; past that the page scrolls.
+    private func fitGrammar() {
+        guard viewportHeight > 0, contentHeight > 0 else { return }
+        let natural = NavCard.naturalHeight(k: k)
+        let current = grammarHeight ?? natural
+        let naturalContent = contentHeight + (natural - current)
+        let deficit = naturalContent - viewportHeight
+        let target: CGFloat? = deficit > 0.25 ? max(Self.grammarFloor, natural - deficit) : nil
+        let changed = switch (target, grammarHeight) {
+        case (nil, nil): false
+        case let (a?, b?): abs(a - b) > 0.1
+        default: true
+        }
+        if changed { grammarHeight = target }
     }
 
     // MARK: - Header
