@@ -59,6 +59,9 @@ struct HomeView: View {
         HStack(spacing: Layout.pick(16, 24, k)) {
             Text("NeoGlossa")
                 .typeStyle(TypeScale.screenTitle, color: Theme.ink)
+                // The boards' line box (38 / 52); the font's own is taller on
+                // iPad and would push the gear and the card down.
+                .frame(height: Layout.pick(38, 52, k))
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
