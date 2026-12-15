@@ -240,12 +240,10 @@ final class ReviewViewManager {
         "aus", "auf", "ein", "mit", "nach", "vor", "bei", "ab", "an", "um", "zu",
     ]
 
-    /// "an" for anrufen / angerufen: a separable verb's participle puts "ge"
-    /// between the prefix and the stem. Nil for anything else.
-    ///
-    /// The lexicon stores `isSeparable` and the Präteritum, but `Lexeme` does
-    /// not expose them yet, so this reads the same fact from the lemma and the
-    /// participle.
+    /// "an" for anrufen / angerufen: the text of a separable verb's prefix,
+    /// read from the lemma and the participle (which puts "ge" between the
+    /// prefix and the stem). Only called once the dataset's `isSeparable` is
+    /// true; it is not the test for separability. Nil if no known prefix fits.
     static func separablePrefix(lemma: String, partizipII: String?) -> String? {
         guard let partizipII else { return nil }
         return separablePrefixes.first {
@@ -253,12 +251,28 @@ final class ReviewViewManager {
         }
     }
 
+    /// The simple past as the card shows it. A separable verb draws the gap:
+    /// "rief an" becomes "rief … an". The dataset's text is otherwise kept.
+    static func praeteritumText(_ lexeme: Lexeme, prefix: String?) -> String? {
+        guard let form = lexeme.praeteritum3sg, !form.isEmpty else { return nil }
+        if let prefix, form.hasSuffix(" " + prefix) {
+            return String(form.dropLast(prefix.count + 1)) + " … " + prefix
+        }
+        return form
+    }
+
     static func verbCard(_ lexeme: Lexeme, perfekt: String?) -> ReviewModel.VerbCard {
-        let prefix = separablePrefix(lemma: lexeme.lemma, partizipII: lexeme.partizipII)
+        // The dataset decides whether a verb is separable (it flags fernsehen
+        // and umziehen as not); the heuristic only finds the prefix text.
+        let prefix = lexeme.isSeparable
+            ? separablePrefix(lemma: lexeme.lemma, partizipII: lexeme.partizipII) : nil
         var card = ReviewModel.VerbCard()
         card.prefix = prefix
         card.stem = prefix.map { String(lexeme.lemma.dropFirst($0.count)) } ?? lexeme.lemma
         card.meaning = infinitiveMeaning(lexeme.glosses.first ?? lexeme.lemma)
+        if let praeteritum = praeteritumText(lexeme, prefix: prefix) {
+            card.forms.append(.init(label: "Präteritum · er/sie/es", value: praeteritum))
+        }
         if let perfekt { card.forms.append(.init(label: "Perfekt", value: perfekt)) }
         return card
     }
