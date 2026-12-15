@@ -11,16 +11,28 @@ final class GrammarListViewManager {
     }
 
     private let navigation: Navigation
-    private let content: GrammarContent
+    /// Nil means the bundled file, read in `start()`.
+    private let providedContent: GrammarContent?
+    private var content: GrammarContent { providedContent ?? .bundled }
+    private var isStarted = false
 
     /// The cached list for the current query and filter; rebuilt only when
     /// one of them changes (36 topics, so a keystroke is cheap).
-    private(set) var model: GrammarListModel
+    private(set) var model = GrammarListModel()
 
-    init(navigation: Navigation, content: GrammarContent = .bundled) {
+    /// Cheap: `RootView` builds the manager on every evaluation, so the list
+    /// is built in `start()`, not here.
+    init(navigation: Navigation, content: GrammarContent? = nil) {
         self.navigation = navigation
-        self.content = content
-        model = GrammarListModel.make(content: content, query: "", filter: .all)
+        providedContent = content
+    }
+
+    /// Build the list for the first time. Called on appear; a later appear
+    /// (coming back from a topic) keeps the query and filter.
+    func start() {
+        guard !isStarted else { return }
+        isStarted = true
+        update()
     }
 
     var actions: GrammarListActions {
@@ -50,5 +62,6 @@ struct GrammarListScreen: View {
 
     var body: some View {
         GrammarListView(model: manager.model, actions: manager.actions)
+            .onAppear { manager.start() }
     }
 }
