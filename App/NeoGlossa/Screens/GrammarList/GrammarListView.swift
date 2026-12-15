@@ -41,8 +41,6 @@ struct GrammarListView: View {
             IconButton(Icon.back, label: "Back", action: actions.back)
             Text("Grammar")
                 .typeStyle(TypeScale.screenTitle, color: Theme.ink)
-                // The boards' line box (38 / 52).
-                .frame(height: Layout.pick(38, 52, k))
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
         }
