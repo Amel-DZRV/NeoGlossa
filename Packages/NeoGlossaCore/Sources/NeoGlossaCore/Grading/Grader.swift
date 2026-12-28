@@ -19,8 +19,12 @@ public struct GradeResult: Sendable, Equatable {
 /// Normalisation does three things and nothing more: trim the ends, collapse
 /// internal whitespace, strip trailing sentence punctuation.
 ///
+/// One capital is forgiven: a sentence-style capital on an answer that starts
+/// lowercase (`Der Termin`, `Hat abgegeben`), which dictation and keyboards add
+/// by themselves.
+///
 /// Deliberately *not* normalised:
-/// - Case. `termin` fails. German nouns are always capitalised, and drilling
+/// - Case otherwise. `termin` fails. German nouns are always capitalised, and drilling
 ///   that is the point of the app.
 /// - Umlauts. `Bucher` fails for `Bücher`; `ae`/`oe`/`ue` are not accepted.
 /// - The article. `Termin` fails for `der Termin`.
@@ -39,7 +43,10 @@ public struct Grader: Sendable {
     /// Grade a German-side answer: exact match after normalisation.
     public func gradeGerman(given: String, expected: [String]) -> GradeResult {
         let normalisedGiven = normalise(given)
-        let correct = expected.contains { normalise($0) == normalisedGiven }
+        let correct = expected.contains {
+            let answer = normalise($0)
+            return answer == normalisedGiven || sentenceCased(answer) == normalisedGiven
+        }
         return result(correct, expected: expected, given: normalisedGiven)
     }
 
@@ -67,6 +74,10 @@ public struct Grader: Sendable {
             expected: expected.map { [$0.label] } ?? [],
             given: tapped.label
         )
+    }
+
+    private func sentenceCased(_ text: String) -> String {
+        text.prefix(1).uppercased() + text.dropFirst()
     }
 
     private func stripInfinitive(_ text: String) -> String {

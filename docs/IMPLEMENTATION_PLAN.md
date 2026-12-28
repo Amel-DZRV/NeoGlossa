@@ -542,7 +542,8 @@ Normalisation before comparison, and nothing more: trim outer whitespace, collap
 internal whitespace runs, strip trailing `.`/`!`/`?`.
 
 **Explicitly not normalised** — case (`termin` fails; German nouns are always capitalised
-and drilling this is the point), umlauts (`Bucher` fails for `Bücher`; `ae`/`oe`/`ue` are
+and drilling this is the point; the one exception is a sentence-style first capital on an
+answer that starts lowercase, `Der Termin`), umlauts (`Bucher` fails for `Bücher`; `ae`/`oe`/`ue` are
 not accepted), article (`Termin` fails for `der Termin`).
 
 `nounRecognition` accepts any gloss in the stored array, case-insensitively — it is
@@ -562,7 +563,8 @@ The answer is still in working memory. That is one long rep, not two.
    Flag this by card type.
 5. **Same-card reinsertion is exempt** (decision C3): a missed card returns 3 positions
    ahead in the same session. It is the same card, not a sibling, so the separation rule
-   does not apply to it.
+   does not apply to it. A card rated **Hard** also returns once, at the end of the session.
+   A returning card stays due today until it leaves the queue.
 
 ```
 1. Collect due cards (excluding suspended and locked).
@@ -619,7 +621,8 @@ SwiftData models: `CardRecord` (lexemeId, type, `SchedulerState`, suspended, loc
 Kicker (`GOETHE A2`), then three stats and one action. Sparse by design.
 - **Learned** — cards with stability > 21 days, shown as `340 / 1,300 words learned`
 - **Due today**
-- **Streak** — weekday-aware; a skipped weekend does not break it
+- **Streak** — weekday-aware; a skipped weekend does not break it. A day counts (and gets
+  its star) when a session is finished, not when the first card is answered.
 - **Start** — full-width, accent-filled, flush-left label with a trailing `→`
 
 ### 4.3 Review screen

@@ -30,6 +30,8 @@ final class StudyStore {
     /// when nothing was due; above zero with `cardsSeen == 0` means the user quit.
     private(set) var plannedCount: Int = 0
     private(set) var misses: [Miss] = []
+    /// Cards already sent to the end of this session for a Hard rating.
+    private var hardRepeated: Set<ObjectIdentifier> = []
 
     struct Miss: Identifiable {
         let id = UUID()
@@ -112,7 +114,7 @@ final class StudyStore {
 
     /// The widget's figures, built from one fetch. Costly (a full day plan),
     /// so callers write it only when a widget would show something new: at
-    /// launch, on the first answer of the day, and when a session ends.
+    /// launch and when a session ends.
     func widgetSnapshot(now: Date = Date()) -> WidgetSnapshot {
         let days = meta().studiedDays
         let records = allRecords()
@@ -194,6 +196,7 @@ final class StudyStore {
     func startSession(mode: StudyMode = .mixed, now: Date = Date()) {
         misses = []
         position = 0
+        hardRepeated = []
         sessionMode = mode
 
         let records = allRecords()
@@ -303,6 +306,11 @@ final class StudyStore {
         return fsrs.preview(record.scheduler)
     }
 
+    /// True when rating the card in hand Hard brings it back this session.
+    var hardRepeatsCurrentCard: Bool {
+        currentRecord.map { !hardRepeated.contains(ObjectIdentifier($0)) } ?? false
+    }
+
     /// Commit a rating and advance. Returns true when the session is over.
     @discardableResult
     func commit(
@@ -322,23 +330,31 @@ final class StudyStore {
             markCorrectedIfPreviouslyMissed(record.lexemeId)
         } else {
             recordMiss(record: record, lexeme: lexeme, given: result.given, now: now)
-            // The card comes back this session, three positions on. The
-            // separation rule does not apply — this is the same card
-            // returning, not a sibling leaking its answer.
-            queue.insert(record, at: min(position + QueueBuilder.reinsertionOffset, queue.count))
+        }
+
+        // A miss or a first Hard comes back this session. The separation rule
+        // does not apply — this is the same card returning, not a sibling
+        // leaking its answer.
+        if let index = QueueBuilder.requeueIndex(
+            rating: rating, hasRepeatedHard: !hardRepeatsCurrentCard,
+            position: position, count: queue.count
+        ) {
+            queue.insert(record, at: index)
+            if rating == .hard { hardRepeated.insert(ObjectIdentifier(record)) }
+            // Still owed today: if the app is killed before it comes back,
+            // the next session picks it up.
+            record.due = now
         }
 
         position += 1
-        // The streak counts days actually studied, not days the Start button
-        // was tapped, so it is marked on the first answered card.
-        let firstAnswerToday = !meta().studiedDays.contains(calendar.startOfDay(for: now))
-        meta().markStudied(now, calendar: calendar)
-        try? context.save()
-        // The widget shows the streak, "done today" and the due counts. Only
-        // the first answer of the day (done flips) and the last one change
-        // what it needs to show now; the snapshot is too costly per answer.
+        // A day earns its star when a session is finished, not when it is
+        // started: quitting or killing the app half way leaves today open.
         let finished = position >= queue.count
-        if firstAnswerToday || finished {
+        if finished { meta().markStudied(now, calendar: calendar) }
+        try? context.save()
+        // The widget shows the streak, "done today" and the due counts. The
+        // snapshot is too costly per answer.
+        if finished {
             WidgetSnapshotStore.write(widgetSnapshot(now: now))
         }
         return finished
