@@ -19,6 +19,15 @@ struct GraderTests {
         #expect(grader.gradeGerman(given: "die Termin", expected: expected).isCorrect == false)
     }
 
+    @Test("A sentence-style first capital is forgiven on a lowercase first word")
+    func sentenceCapital() {
+        #expect(grader.gradeGerman(given: "Der Termin", expected: ["der Termin"]).isCorrect)
+        #expect(grader.gradeGerman(given: "Hat abgegeben.", expected: ["hat abgegeben"]).isCorrect)
+        #expect(grader.gradeGerman(given: "DER Termin", expected: ["der Termin"]).isCorrect == false)
+        #expect(grader.gradeGerman(given: "Der termin", expected: ["der Termin"]).isCorrect == false)
+        #expect(grader.gradeGerman(given: "hat Abgegeben", expected: ["hat abgegeben"]).isCorrect == false)
+    }
+
     @Test("Umlauts are not interchangeable with their ae/oe/ue spellings")
     func umlautsAreStrict() {
         let expected = ["die Bücher"]

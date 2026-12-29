@@ -31,6 +31,19 @@ public struct QueueBuilder: Sendable {
 
     public let minimumSeparation: Int
 
+    /// Where the card just answered goes back into this session's queue, or
+    /// nil when it is finished for today. A miss returns a few cards later,
+    /// every time. A right answer rated Hard returns once, after all the rest.
+    public static func requeueIndex(
+        rating: Rating, hasRepeatedHard: Bool, position: Int, count: Int
+    ) -> Int? {
+        switch rating {
+        case .again: min(position + reinsertionOffset, count)
+        case .hard: hasRepeatedHard ? nil : count
+        case .good, .easy: nil
+        }
+    }
+
     public init(minimumSeparation: Int = QueueBuilder.minimumSeparation) {
         self.minimumSeparation = minimumSeparation
     }

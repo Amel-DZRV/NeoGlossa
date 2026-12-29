@@ -113,3 +113,26 @@ struct QueueBuilderTests {
         #expect(changes > 1)
     }
 }
+
+@Suite("Cards that come back in the same session")
+struct RequeueTests {
+
+    @Test("A miss returns a few cards on, or at the end of a short queue")
+    func miss() {
+        #expect(QueueBuilder.requeueIndex(rating: .again, hasRepeatedHard: false, position: 2, count: 20) == 5)
+        #expect(QueueBuilder.requeueIndex(rating: .again, hasRepeatedHard: true, position: 9, count: 10) == 10)
+    }
+
+    @Test("Hard returns once, after every other card")
+    func hard() {
+        #expect(QueueBuilder.requeueIndex(rating: .hard, hasRepeatedHard: false, position: 2, count: 20) == 20)
+        #expect(QueueBuilder.requeueIndex(rating: .hard, hasRepeatedHard: true, position: 19, count: 21) == nil)
+    }
+
+    @Test("Good and Easy are finished for today")
+    func goodAndEasy() {
+        for rating in [Rating.good, .easy] {
+            #expect(QueueBuilder.requeueIndex(rating: rating, hasRepeatedHard: false, position: 0, count: 5) == nil)
+        }
+    }
+}

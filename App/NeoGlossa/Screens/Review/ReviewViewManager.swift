@@ -80,7 +80,20 @@ final class ReviewViewManager {
     }
 
     private func submit(_ text: String) {
-        guard result == nil, let graded = store.grade(text) else { return }
+        guard result == nil else { return }
+        // The dictionary form on a Perfekt card means the question was
+        // misread, not that the verb is unknown: ask again without grading.
+        if store.currentRecord?.type == .verbPartizip,
+           let lemma = store.currentLexeme?.lemma,
+           Grader().normalise(text).lowercased() == lemma.lowercased() {
+            voiceNotice = .init(
+                title: "That’s the infinitive",
+                detail: "Answer with the Perfekt: hat or ist + participle."
+            )
+            rebuild()
+            return
+        }
+        guard let graded = store.grade(text) else { return }
         show(graded)
     }
 
@@ -172,7 +185,7 @@ final class ReviewViewManager {
             front.hint = "the plural, with its article"
         case .verbPartizip:
             front.prompt = Self.infinitiveMeaning(lexeme.prompt(for: type))
-            front.hint = "helper + participle"
+            front.hint = "Perfekt: hat / ist + participle"
         case .prepCase:
             front.prompt = lexeme.prompt(for: type)
             front.hint = "which case follows?"
@@ -220,10 +233,12 @@ final class ReviewViewManager {
 
         if graded.isCorrect {
             let previews = store.intervalPreviews()
-            back.grades = .rate([Rating.hard, .good, .easy].map { rating in
-                .init(
+            back.grades = .rate([Rating.hard, .good, .easy].map { rating -> ReviewModel.Grade in
+                let repeats = rating == .hard && store.hardRepeatsCurrentCard
+                return ReviewModel.Grade(
                     rating: rating, title: Self.title(rating),
-                    interval: previews[rating].map { IntervalText.text(days: $0) } ?? ""
+                    interval: repeats
+                        ? "AT END" : previews[rating].map { IntervalText.text(days: $0) } ?? ""
                 )
             })
         } else {
